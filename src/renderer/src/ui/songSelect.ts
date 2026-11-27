@@ -1,0 +1,305 @@
+import { DIFFICULTIES, DIFFICULTY_LABEL, type Difficulty, type SongEntry } from '../../../shared/types'
+import type { Chart } from '../chart/model'
+import { availableDifficulties, peekChart } from '../game/songLoader'
+import { app, type Screen } from './app'
+import { formatTime, h, starsHtml, toast } from './dom'
+
+function normalize(s: string): string {
+  return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
+}
+
+export function songSelectScreen(): Screen {
+  let songs: SongEntry[] = app.songs ?? []
+  let filtered: SongEntry[] = []
+  let selected: SongEntry | null = null
+  let chart: Chart | null = null
+  let diffs: Difficulty[] = []
+  let difficulty: Difficulty = app.config.lastDifficulty
+  let peekToken = 0
+  const preview = new Audio()
+  preview.volume = 0
+  let fadeTimer = 0
+
+  const search = h('input', { class: 'search', type: 'search', placeholder: 'Buscar música ou artista…' }) as HTMLInputElement
+  const list = h('div', { class: 'song-list', tabindex: '0' })
+  const count = h('div', { class: 'song-count' })
+  const detail = h('div', { class: 'song-detail' })
+
+  const toolbar = h(
+    'div',
+    { class: 'toolbar' },
+    h('button', { class: 'btn ghost', onclick: () => void import('./menu').then((m) => app.show(m.menuScreen())) }, '← Voltar'),
+    h('div', { class: 'grow' }),
+    h('button', { class: 'btn', onclick: () => void doImport('files') }, '＋ Importar músicas'),
+    h('button', { class: 'btn', onclick: () => void doImport('folder') }, '＋ Importar pasta'),
+    h('button', { class: 'btn', onclick: () => void import('./encore').then((m) => app.show(m.encoreScreen())) }, '⇩ Baixar (Encore)'),
+    h('button', { class: 'btn ghost', onclick: () => void window.cranko.openLibraryFolder() }, 'Abrir pasta'),
+    h('button', { class: 'btn ghost', onclick: () => void reload() }, '⟳')
+  )
+
+  const dropHint = h('div', { class: 'drop-hint' }, 'Solte aqui suas músicas (MP3, OGG, WAV…), arquivos .sng ou pastas do Clone Hero')
+  const el = h(
+    'div',
+    { class: 'screen select' },
+    toolbar,
+    h('div', { class: 'select-body' }, h('div', { class: 'select-left' }, search, count, list), detail),
+    dropHint
+  )
+
+  async function doImport(kind: 'files' | 'folder') {
+    const res = await window.cranko.importDialog(kind)
+    afterImport(res)
+  }
+
+  function afterImport(res: { imported: number; errors: string[] }) {
+    if (res.errors.length) toast(res.errors.join(' · '), 'error')
+    if (res.imported) {
+      toast(`${res.imported} item(ns) importado(s)!`)
+      void reload()
+    }
+  }
+
+  async function reload() {
+    list.innerHTML = '<div class="empty">Lendo biblioteca…</div>'
+    songs = await app.refreshSongs()
+    applyFilter()
+  }
+
+  function recordFor(s: SongEntry): number {
+    let best = 0
+    for (const d of DIFFICULTIES) best = Math.max(best, app.records[app.recordKey(s.id, d)]?.stars ?? 0)
+    return best
+  }
+
+  function applyFilter() {
+    const q = normalize(search.value.trim())
+    filtered = q
+      ? songs.filter((s) => normalize(`${s.name} ${s.artist} ${s.album} ${s.charter}`).includes(q))
+      : songs
+    count.textContent = `${filtered.length} música(s)`
+    list.innerHTML = ''
+    if (songs.length === 0) {
+      list.append(
+        h(
+          'div',
+          { class: 'empty' },
+          h('p', {}, 'Sua biblioteca está vazia.'),
+          h('p', {}, 'Importe MP3s (as notas são geradas automaticamente), arraste arquivos aqui, ou baixe charts prontos no Encore.')
+        )
+      )
+    }
+    for (const s of filtered) {
+      const stars = recordFor(s)
+      const row = h(
+        'div',
+        { class: 'song-row', 'data-id': s.id, onclick: () => select(s), ondblclick: () => select(s).then(play) },
+        h('div', { class: 'song-row-main' }, h('b', {}, s.name), h('span', {}, s.artist)),
+        h('span', { class: `badge ${s.source}` }, s.source === 'audio' ? 'AUTO' : 'CHART'),
+        h('span', { class: 'row-stars', html: stars ? starsHtml(stars) : '' })
+      )
+      list.append(row)
+    }
+    const keep = filtered.find((s) => s.id === (selected?.id ?? app.selectedSongId)) ?? filtered[0]
+    if (keep) void select(keep)
+    else renderDetail()
+  }
+
+  async function select(s: SongEntry) {
+    if (selected?.id === s.id && chart !== undefined && diffs.length) {
+      markSelected()
+      return
+    }
+    selected = s
+    app.selectedSongId = s.id
+    chart = null
+    diffs = availableDifficulties(null, s)
+    markSelected()
+    renderDetail(true)
+    startPreview(s)
+    const token = ++peekToken
+    try {
+      const c = await peekChart(s)
+      if (token !== peekToken) return
+      chart = c
+      diffs = availableDifficulties(c, s)
+    } catch (e) {
+      if (token !== peekToken) return
+      console.warn(e)
+      diffs = []
+    }
+    if (!diffs.includes(difficulty) && diffs.length) {
+      // escolhe a dificuldade mais próxima disponível
+      const want = DIFFICULTIES.indexOf(app.config.lastDifficulty)
+      difficulty = [...diffs].sort((a, b) => Math.abs(DIFFICULTIES.indexOf(a) - want) - Math.abs(DIFFICULTIES.indexOf(b) - want))[0]
+    }
+    renderDetail()
+  }
+
+  function markSelected() {
+    for (const row of list.querySelectorAll('.song-row')) {
+      const on = (row as HTMLElement).dataset.id === selected?.id
+      row.classList.toggle('active', on)
+      if (on) (row as HTMLElement).scrollIntoView({ block: 'nearest' })
+    }
+  }
+
+  function startPreview(s: SongEntry) {
+    clearInterval(fadeTimer)
+    preview.pause()
+    const file = s.audioFiles.find((f) => /song\.|^[^\\/]*$/i.test(f.split(/[\\/]/).pop()!)) ?? s.audioFiles[0]
+    if (!file) return
+    preview.src = window.cranko.fileUrl(file)
+    preview.volume = 0
+    preview.onloadedmetadata = () => {
+      const start = s.previewStartMs && s.previewStartMs > 0 ? s.previewStartMs / 1000 : preview.duration * 0.35
+      try {
+        preview.currentTime = Math.min(start, Math.max(0, preview.duration - 20))
+      } catch {
+        /* sem seek */
+      }
+      void preview.play().catch(() => undefined)
+      const target = app.config.musicVolume * 0.6
+      fadeTimer = window.setInterval(() => {
+        preview.volume = Math.min(target, preview.volume + 0.04)
+        if (preview.volume >= target) clearInterval(fadeTimer)
+      }, 60)
+    }
+  }
+
+  function renderDetail(loading = false) {
+    detail.innerHTML = ''
+    const s = selected
+    if (!s) return
+    const art = s.albumArt
+      ? h('img', { class: 'art', src: window.cranko.fileUrl(s.albumArt), alt: '' })
+      : h('div', { class: 'art placeholder' }, h('span', {}, s.name.slice(0, 1).toUpperCase()))
+    const meta = [s.album, s.year, s.genre].filter(Boolean).join(' · ')
+    const diffButtons = DIFFICULTIES.map((d) => {
+      const ok = diffs.includes(d)
+      const rec = app.records[app.recordKey(s.id, d)]
+      const notes = chart?.tracks[d]?.notes.length
+      return h(
+        'button',
+        {
+          class: `diff ${d === difficulty ? 'active' : ''}`,
+          disabled: !ok,
+          onclick: () => {
+            difficulty = d
+            renderDetail()
+          }
+        },
+        h('b', {}, DIFFICULTY_LABEL[d]),
+        h('small', {}, notes ? `${notes} notas` : ok ? '' : 'indisponível'),
+        rec ? h('span', { class: 'rec', html: `${starsHtml(rec.stars)} ${rec.score.toLocaleString('pt-BR')}${rec.fc ? ' <i>FC</i>' : ''}` }) : null
+      )
+    })
+    const info =
+      s.source === 'audio'
+        ? h('p', { class: 'hint' }, s.hasAutoChart ? 'Notas geradas automaticamente a partir do áudio.' : 'As notas serão geradas automaticamente ao jogar pela primeira vez (alguns segundos).')
+        : null
+    detail.append(
+      h(
+        'div',
+        { class: 'detail-head' },
+        art,
+        h(
+          'div',
+          { class: 'detail-text' },
+          h('h2', {}, s.name),
+          h('h3', {}, s.artist),
+          meta ? h('p', {}, meta) : null,
+          h('p', { class: 'dim' }, `${s.charter ? `Chart: ${s.charter} · ` : ''}${formatTime(s.lengthMs)}`)
+        )
+      ),
+      h('div', { class: 'diffs' }, ...diffButtons),
+      info ?? "",
+      h(
+        'div',
+        { class: 'detail-actions' },
+        h('button', { class: 'btn primary big', disabled: loading || !diffs.length, onclick: play }, '▶  JOGAR'),
+        s.source === 'audio' && s.hasAutoChart
+          ? h('button', { class: 'btn ghost', onclick: () => void regenerate() }, 'Regerar notas')
+          : null
+      ),
+      h('p', { class: 'dim keys-hint' }, '↑↓ escolher · ←→ dificuldade · Enter jogar')
+    )
+  }
+
+  function play() {
+    if (!selected || !diffs.includes(difficulty)) return
+    stopPreview()
+    void app.play(selected, difficulty)
+  }
+
+  async function regenerate() {
+    if (!selected) return
+    stopPreview()
+    await app.play(selected, difficulty, { regenerate: true })
+  }
+
+  function stopPreview() {
+    clearInterval(fadeTimer)
+    preview.pause()
+    preview.removeAttribute('src')
+    preview.load()
+  }
+
+  const onKey = (e: KeyboardEvent) => {
+    if (app.inGame || document.querySelector('.loading')) return
+    const typing = document.activeElement === search
+    if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
+      e.preventDefault()
+      const i = filtered.findIndex((s) => s.id === selected?.id)
+      const n = filtered[Math.max(0, Math.min(filtered.length - 1, i + (e.code === 'ArrowDown' ? 1 : -1)))]
+      if (n) void select(n)
+    } else if (!typing && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && diffs.length) {
+      e.preventDefault()
+      const i = diffs.indexOf(difficulty)
+      difficulty = diffs[Math.max(0, Math.min(diffs.length - 1, i + (e.code === 'ArrowRight' ? 1 : -1)))]
+      renderDetail()
+    } else if (e.code === 'Enter') {
+      e.preventDefault()
+      play()
+    } else if (e.code === 'Escape') {
+      if (typing && search.value) {
+        search.value = ''
+        applyFilter()
+      } else void import('./menu').then((m) => app.show(m.menuScreen()))
+    }
+  }
+
+  // arrastar e soltar
+  const onDragOver = (e: DragEvent) => {
+    e.preventDefault()
+    el.classList.add('dragging')
+  }
+  const onDragLeave = (e: DragEvent) => {
+    if (e.target === dropHint || !el.contains(e.relatedTarget as Node)) el.classList.remove('dragging')
+  }
+  const onDrop = async (e: DragEvent) => {
+    e.preventDefault()
+    el.classList.remove('dragging')
+    const files = Array.from(e.dataTransfer?.files ?? [])
+    const paths = files.map((f) => window.cranko.pathForFile(f)).filter(Boolean)
+    if (!paths.length) return
+    toast('Importando…')
+    afterImport(await window.cranko.importPaths(paths))
+  }
+
+  search.addEventListener('input', applyFilter)
+  window.addEventListener('keydown', onKey)
+  el.addEventListener('dragover', onDragOver)
+  el.addEventListener('dragleave', onDragLeave)
+  el.addEventListener('drop', (e) => void onDrop(e))
+
+  if (app.songs) applyFilter()
+  else void reload()
+
+  return {
+    el,
+    dispose: () => {
+      window.removeEventListener('keydown', onKey)
+      stopPreview()
+    }
+  }
+}

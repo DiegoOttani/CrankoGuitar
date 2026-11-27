@@ -1,0 +1,31 @@
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { CrankoApi, DownloadProgress } from '../shared/types'
+
+const api: CrankoApi = {
+  scanLibrary: () => ipcRenderer.invoke('library:scan'),
+  readFile: (p) => ipcRenderer.invoke('file:read', p),
+  writeAutoChart: (id, json) => ipcRenderer.invoke('autochart:write', id, json),
+  getConfig: () => ipcRenderer.invoke('config:get'),
+  setConfig: (cfg) => ipcRenderer.invoke('config:set', cfg),
+  getRecords: () => ipcRenderer.invoke('records:get'),
+  setRecord: (key, rec) => ipcRenderer.invoke('records:set', key, rec),
+  importDialog: (kind) => ipcRenderer.invoke('import:dialog', kind),
+  importPaths: (paths) => ipcRenderer.invoke('import:paths', paths),
+  pathForFile: (file) => webUtils.getPathForFile(file),
+  openLibraryFolder: () => ipcRenderer.invoke('library:open'),
+  libraryDir: () => ipcRenderer.invoke('library:dir'),
+  encoreSearch: (q, page) => ipcRenderer.invoke('encore:search', q, page),
+  encoreDownload: (chart) => ipcRenderer.invoke('encore:download', chart),
+  onDownloadProgress: (cb) => {
+    const fn = (_e: unknown, p: DownloadProgress): void => cb(p)
+    ipcRenderer.on('encore:progress', fn)
+    return () => {
+      ipcRenderer.removeListener('encore:progress', fn)
+    }
+  },
+  fileUrl: (p) => 'cranko-file://local/' + encodeURIComponent(p),
+  toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  quit: () => ipcRenderer.send('app:quit')
+}
+
+contextBridge.exposeInMainWorld('cranko', api)

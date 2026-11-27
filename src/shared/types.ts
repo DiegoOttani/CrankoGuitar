@@ -1,0 +1,164 @@
+// Tipos compartilhados entre o processo main, preload e renderer.
+
+export type Difficulty = 'easy' | 'medium' | 'hard' | 'expert'
+export const DIFFICULTIES: Difficulty[] = ['easy', 'medium', 'hard', 'expert']
+export const DIFFICULTY_LABEL: Record<Difficulty, string> = {
+  easy: 'Fácil',
+  medium: 'Médio',
+  hard: 'Difícil',
+  expert: 'Expert'
+}
+
+export type SongSource = 'clonehero' | 'audio'
+
+export interface SongEntry {
+  /** Caminho relativo à pasta da biblioteca (estável entre execuções). */
+  id: string
+  source: SongSource
+  name: string
+  artist: string
+  album: string
+  charter: string
+  year: string
+  genre: string
+  /** Pasta da música (absoluta). */
+  dir: string
+  /** Arquivo de chart (absoluto) para músicas Clone Hero. */
+  chartFile?: string
+  /** Arquivos de áudio (absolutos). Para Clone Hero são os stems. */
+  audioFiles: string[]
+  albumArt?: string
+  /** Duração em ms (do song.ini, se houver). */
+  lengthMs?: number
+  /** Atraso do chart em ms (song.ini `delay`). */
+  delayMs?: number
+  previewStartMs?: number
+  /** Dificuldade de guitarra declarada no song.ini (0-6, -1 desconhecido). */
+  diffGuitar?: number
+  /** Para músicas de áudio: existe chart gerado em cache? */
+  hasAutoChart?: boolean
+  /** Caminho do chart gerado em cache (para músicas de áudio). */
+  autoChartFile?: string
+}
+
+export interface KeyConfig {
+  /** `KeyboardEvent.code` das 5 pistas. */
+  lanes: [string, string, string, string, string]
+  starPower: string
+  pause: string
+}
+
+export type ThemeId = 'neon' | 'classic' | 'ocean' | 'inferno' | 'matrix' | 'synthwave'
+export type GemStyle = 'classic' | 'flat' | 'neon' | 'square' | 'diamond'
+export type SustainStyle = 'wave' | 'solid' | 'lightning' | 'neon' | 'pulse'
+export type WrongPressMode = 'ignore' | 'combo' | 'full'
+
+export const DEFAULT_LANE_COLORS: [string, string, string, string, string] = ['#2fe05a', '#ff3b3b', '#ffd630', '#3a8dff', '#ff8a1f']
+
+export interface AppConfig {
+  keys: KeyConfig
+  /** Multiplicador de velocidade da pista (1 a 10). */
+  noteSpeed: number
+  musicVolume: number
+  sfxVolume: number
+  /** Atraso de áudio em ms (positivo = o som chega depois). */
+  audioOffsetMs: number
+  noFail: boolean
+  showFps: boolean
+  lastDifficulty: Difficulty
+  /** O que acontece ao apertar uma tecla sem nota (ou fora da janela). */
+  wrongPress: WrongPressMode
+  /** Inclinação da pista (0 = quase reta, 10 = bem inclinada). */
+  highwayTilt: number
+  theme: ThemeId
+  gemStyle: GemStyle
+  sustainStyle: SustainStyle
+  laneColors: [string, string, string, string, string]
+}
+
+export const DEFAULT_CONFIG: AppConfig = {
+  keys: {
+    lanes: ['KeyA', 'KeyS', 'KeyJ', 'KeyK', 'KeyL'],
+    starPower: 'Space',
+    pause: 'Escape'
+  },
+  noteSpeed: 5,
+  musicVolume: 0.9,
+  sfxVolume: 0.5,
+  audioOffsetMs: 0,
+  noFail: false,
+  showFps: false,
+  lastDifficulty: 'medium',
+  wrongPress: 'ignore',
+  highwayTilt: 6,
+  theme: 'neon',
+  gemStyle: 'classic',
+  sustainStyle: 'wave',
+  laneColors: [...DEFAULT_LANE_COLORS]
+}
+
+export interface ScoreRecord {
+  score: number
+  stars: number
+  accuracy: number
+  maxCombo: number
+  fc: boolean
+  date: string
+}
+
+export type Records = Record<string, ScoreRecord>
+
+export interface EncoreChart {
+  name: string
+  artist: string
+  album: string
+  genre: string
+  year: string
+  charter: string
+  md5: string
+  albumArtMd5: string | null
+  song_length: number | null
+  diff_guitar: number | null
+  hasVideoBackground?: boolean
+}
+
+export interface EncoreSearchResult {
+  found: number
+  page: number
+  data: EncoreChart[]
+}
+
+export interface DownloadProgress {
+  md5: string
+  received: number
+  total: number
+  done: boolean
+  error?: string
+}
+
+export interface ImportResult {
+  imported: number
+  errors: string[]
+}
+
+/** API exposta pelo preload em `window.cranko`. */
+export interface CrankoApi {
+  scanLibrary(): Promise<SongEntry[]>
+  readFile(path: string): Promise<Uint8Array>
+  writeAutoChart(songId: string, json: string): Promise<string>
+  getConfig(): Promise<AppConfig>
+  setConfig(cfg: AppConfig): Promise<void>
+  getRecords(): Promise<Records>
+  setRecord(key: string, rec: ScoreRecord): Promise<void>
+  importDialog(kind: 'files' | 'folder'): Promise<ImportResult>
+  importPaths(paths: string[]): Promise<ImportResult>
+  pathForFile(file: File): string
+  openLibraryFolder(): Promise<void>
+  libraryDir(): Promise<string>
+  encoreSearch(query: string, page: number): Promise<EncoreSearchResult>
+  encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string }>
+  onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
+  fileUrl(path: string): string
+  toggleFullscreen(): Promise<void>
+  quit(): void
+}

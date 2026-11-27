@@ -1,0 +1,43 @@
+{
+  "name": "cranko-guitar",
+  "version": "0.1.0",
+  "description": "CrankoGuitar - jogo de ritmo de guitarra 2D",
+  "main": "./out/main/index.js",
+  "author": "Diego",
+  "private": true,
+  "scripts": {
+    "dev": "electron-vite dev",
+    "build": "electron-vite build",
+    "start": "electron-vite preview",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "dist": "electron-vite build && electron-builder --win portable"
+  },
+  "build": {
+    "appId": "com.cranko.guitar",
+    "productName": "CrankoGuitar",
+    "files": [
+      "out/**/*"
+    ],
+    "win": {
+      "target": "portable"
+    },
+    "directories": {
+      "output": "release"
+    }
+  },
+  "dependencies": {
+    "parse-sng": "^4.0.3"
+  },
+  "devDependencies": {
+    "@tonejs/midi": "^2.0.28",
+    "@types/node": "^26.6.11",
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0",
+    "electron-vite": "^6.0.0",
+    "pixi.js": "^8.23.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.0",
+    "vitest": "^5.1.2"
+  }
+}
