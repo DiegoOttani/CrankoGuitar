@@ -228,22 +228,41 @@ export class AudioEngine {
     return buf
   }
 
+  /** Som de erro: palhetada "morta" e desafinada em cordas graves (Karplus-Strong abafado). */
   private makeMissBuffer(): AudioBuffer {
     const sr = this.ctx.sampleRate
-    const len = Math.floor(sr * 0.16)
+    const len = Math.floor(sr * 0.32)
     const buf = this.ctx.createBuffer(1, len, sr)
     const d = buf.getChannelData(0)
-    let phase = 0
+    // duas cordas quase na mesma nota (dissonantes) + uma oitava acima levemente desafinada
+    for (const [freq, amp] of [[82.4, 0.55], [87.9, 0.45], [167, 0.25]] as const) {
+      const period = Math.round(sr / freq)
+      const line = new Float32Array(period)
+      for (let i = 0; i < period; i++) line[i] = Math.random() * 2 - 1
+      let idx = 0
+      let prev = 0
+      for (let i = 0; i < len; i++) {
+        const cur = line[idx]
+        // média + forte amortecimento = corda abafada com a mão
+        const next = (cur + prev) * 0.5 * 0.985
+        prev = cur
+        line[idx] = next
+        idx = (idx + 1) % period
+        d[i] += cur * amp
+      }
+    }
+    // ataque da palheta e envelope curto
+    let lp = 0
     for (let i = 0; i < len; i++) {
       const t = i / sr
-      const env = Math.exp(-t * 28)
-      const freq = 110 - t * 250
-      phase += freq / sr
-      const saw = 2 * (phase % 1) - 1
-      d[i] = (saw * 0.6 + (Math.random() * 2 - 1) * 0.25) * env * 0.5
+      const pick = t < 0.012 ? (Math.random() * 2 - 1) * (1 - t / 0.012) * 0.5 : 0
+      lp += (d[i] + pick - lp) * 0.35
+      const env = Math.min(1, t / 0.002) * Math.exp(-t * 11)
+      d[i] = Math.tanh(lp * 2.2 * env) * 0.6
     }
     return buf
   }
+
 
   dispose(): void {
     this.stop()

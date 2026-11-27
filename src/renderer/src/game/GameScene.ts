@@ -136,18 +136,16 @@ export class GameScene {
       {
         onHit: (n, rating) => {
           this.highway.hit(n.lane, rating, this.session.starActive || n.phrase >= 0)
-          this.showJudge(rating)
+          if (this.config.showJudgement ?? false) this.showJudge(rating)
           if (this.engine.hasGuitarStem) this.engine.setGuitarMuted(false)
           const c = this.session.combo
           if (c > 0 && c % 50 === 0) this.showMessage(`${c} NOTAS SEGUIDAS!`)
         },
         onMiss: () => {
-          if (this.engine.hasGuitarStem) this.engine.setGuitarMuted(true)
-          else this.engine.playMiss()
+          this.missFeedback()
         },
         onWrongPress: () => {
-          this.engine.playMiss()
-          if (this.engine.hasGuitarStem) this.engine.setGuitarMuted(true)
+          this.missFeedback()
         },
         onComboBreak: (prev) => {
           if (prev >= 20) this.showMessage('COMBO PERDIDO', '#ff6b6b')
@@ -269,6 +267,12 @@ export class GameScene {
   }
 
   private judgeTimer = 0
+  /** Erro: silencia a guitarra da música (se ligado e houver faixa separada) ou toca o som de erro. */
+  private missFeedback(): void {
+    if ((this.config.muteGuitarOnMiss ?? true) && this.engine.hasGuitarStem) this.engine.setGuitarMuted(true)
+    else this.engine.playMiss()
+  }
+
   private showJudge(r: Rating): void {
     const [text, color] = RATING_TEXT[r]
     this.showJudgeText(text, color)

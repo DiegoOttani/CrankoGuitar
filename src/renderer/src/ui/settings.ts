@@ -272,6 +272,13 @@ export function settingsScreen(): Screen {
           { class: 'dim small' },
           'Desligada (padrão): só vale Perfeito (±35 ms) e Ótimo (±70 ms); apertar a pista da nota cedo demais é erro, e atrasado também. Ligada: janela maior com "Bom" (±110 ms) e apertar cedo não erra.'
         ),
+        toggle('Silenciar guitarra ao errar', () => cfg.muteGuitarOnMiss, (v) => (cfg.muteGuitarOnMiss = v)),
+        h(
+          'p',
+          { class: 'dim small' },
+          'Ligado: ao errar, a guitarra da música some até você acertar de novo (só em músicas com a guitarra em faixa separada). Desligado: a música continua normal e toca um som de erro.'
+        ),
+        toggle('Mostrar Perfeito / Ótimo', () => cfg.showJudgement, (v) => (cfg.showJudgement = v)),
         toggle('Modo sem falha', () => cfg.noFail, (v) => (cfg.noFail = v)),
         toggle('Mostrar FPS', () => cfg.showFps, (v) => (cfg.showFps = v))
       ),

@@ -78,6 +78,10 @@ export interface AppConfig {
   uiZoom: number
   /** Assistência de tempo: janela maior (com "Bom") e apertar cedo não conta como erro. */
   timingAssist: boolean
+  /** Ao errar, silencia a guitarra da música (se ela vier separada). Desligado: toca um som de erro. */
+  muteGuitarOnMiss: boolean
+  /** Mostrar "PERFEITO / ÓTIMO / BOM" ao acertar. */
+  showJudgement: boolean
   theme: ThemeId
   gemStyle: GemStyle
   sustainStyle: SustainStyle
@@ -103,6 +107,8 @@ export const DEFAULT_CONFIG: AppConfig = {
   highwayScale: 1,
   uiZoom: 1,
   timingAssist: false,
+  muteGuitarOnMiss: true,
+  showJudgement: false,
   theme: 'neon',
   gemStyle: 'classic',
   sustainStyle: 'wave',
