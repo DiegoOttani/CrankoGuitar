@@ -186,6 +186,48 @@ export class AudioEngine {
     src.start(t)
   }
 
+  private thunderBuffer: AudioBuffer | null = null
+
+  /** Trovão (frase de especial completa): estalo + ronco grave. */
+  playThunder(): void {
+    if (!this.thunderBuffer) this.thunderBuffer = this.makeThunderBuffer()
+    const src = this.ctx.createBufferSource()
+    src.buffer = this.thunderBuffer
+    const g = this.ctx.createGain()
+    g.gain.value = 0.9
+    src.connect(g).connect(this.sfxGain)
+    src.start()
+  }
+
+  private makeThunderBuffer(): AudioBuffer {
+    const sr = this.ctx.sampleRate
+    const len = Math.floor(sr * 2.2)
+    const buf = this.ctx.createBuffer(2, len, sr)
+    for (let ch = 0; ch < 2; ch++) {
+      const d = buf.getChannelData(ch)
+      let low = 0
+      let low2 = 0
+      let mod = 1
+      let modTarget = 1
+      for (let i = 0; i < len; i++) {
+        const t = i / sr
+        const n = Math.random() * 2 - 1
+        // estalo inicial: ruído brilhante bem curto, com uns "picos" de rachadura
+        const crackEnv = Math.exp(-t * 22) + (t > 0.05 && t < 0.09 ? 0.5 * Math.exp(-(t - 0.05) * 60) : 0)
+        const crack = n * crackEnv * 0.55
+        // ronco: ruído filtrado (passa-baixa duplo), com variação lenta de volume
+        low += (n - low) * 0.035
+        low2 += (low - low2) * 0.06
+        if (i % 2048 === 0) modTarget = 0.5 + Math.random() * 0.5
+        mod += (modTarget - mod) * 0.002
+        const rumbleEnv = Math.min(1, t / 0.08) * Math.exp(-t * 1.6)
+        const rumble = low2 * 9 * rumbleEnv * mod
+        d[i] = Math.max(-1, Math.min(1, crack + rumble))
+      }
+    }
+    return buf
+  }
+
   private makeMissBuffer(): AudioBuffer {
     const sr = this.ctx.sampleRate
     const len = Math.floor(sr * 0.16)

@@ -1206,3 +1206,21 @@ body {
   color: #ff8a8a;
   font-weight: 700;
 }
+
+/* ---------- trovão do especial ---------- */
+.hud-energy.charge {
+  animation: charge 0.8s ease-out;
+}
+@keyframes charge {
+  0% {
+    box-shadow: 0 0 0 rgba(127, 246, 255, 0);
+    border-color: #fff;
+  }
+  15% {
+    box-shadow: 0 0 40px 10px rgba(127, 246, 255, 0.9);
+    border-color: #fff;
+  }
+  100% {
+    box-shadow: 0 0 0 rgba(127, 246, 255, 0);
+  }
+}

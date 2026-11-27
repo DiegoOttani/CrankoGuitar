@@ -1,4 +1,4 @@
-import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
 import type { CrankoApi, DownloadProgress } from '../shared/types'
 
 const api: CrankoApi = {
@@ -26,6 +26,7 @@ const api: CrankoApi = {
   },
   fileUrl: (p) => 'cranko-file://local/' + encodeURIComponent(p),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
+  setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, f))),
   quit: () => ipcRenderer.send('app:quit')
 }
 

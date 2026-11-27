@@ -412,7 +412,7 @@ function buildTrack(
   return { notes: sorted, starPhrases: makePhrases(sorted) }
 }
 
-function makePhrases(notes: Note[]): StarPhrase[] {
+export function makePhrases(notes: Note[]): StarPhrase[] {
   const out: StarPhrase[] = []
   if (notes.length < 20) return out
   let nextAt = notes[0].time + 12

@@ -34,6 +34,7 @@ class CrankoApp {
     this.config = await window.cranko.getConfig()
     this.records = await window.cranko.getRecords()
     applyThemeCss(this.config)
+    window.cranko.setZoom(this.config.uiZoom ?? 1)
     this.engine = new AudioEngine()
     this.pixi = new Application()
     await this.pixi.init({
@@ -41,7 +42,8 @@ class CrankoApp {
       antialias: true,
       background: '#07060d',
       autoDensity: true,
-      resolution: Math.min(2, window.devicePixelRatio || 1),
+      // resolução fixa (independe do zoom da interface): nítido mesmo com zoom reduzido
+      resolution: Math.min(2, Math.max(1, window.devicePixelRatio || 1)),
       autoStart: false,
       preference: 'webgl'
     })
@@ -53,8 +55,16 @@ class CrankoApp {
       if (e.code === 'F11') {
         e.preventDefault()
         void window.cranko.toggleFullscreen()
+      } else if (e.ctrlKey && (e.code === 'Minus' || e.code === 'NumpadSubtract' || e.code === 'Equal' || e.code === 'NumpadAdd' || e.code === 'Digit0' || e.code === 'Numpad0')) {
+        // Ctrl + / Ctrl - / Ctrl 0: zoom da interface
+        e.preventDefault()
+        const cur = this.config.uiZoom ?? 1
+        const next = e.code.includes('0') ? 1 : cur + (e.code === 'Minus' || e.code === 'NumpadSubtract' ? -0.1 : 0.1)
+        void this.saveConfig({ ...this.config, uiZoom: Math.round(Math.max(0.6, Math.min(1.4, next)) * 100) / 100 })
+        toast(`Zoom: ${Math.round((this.config.uiZoom ?? 1) * 100)}%`)
       }
     })
+
   }
 
   show(screen: Screen): void {
@@ -72,6 +82,7 @@ class CrankoApp {
   async saveConfig(cfg: AppConfig): Promise<void> {
     this.config = cfg
     applyThemeCss(cfg)
+    window.cranko.setZoom(cfg.uiZoom ?? 1)
     await window.cranko.setConfig(cfg)
   }
 

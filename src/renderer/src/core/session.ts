@@ -4,8 +4,17 @@ import { LANES, type Note, type Track } from '../chart/model'
 
 export type Rating = 'perfect' | 'great' | 'good'
 
-/** Janelas de acerto (segundos, para cada lado). */
-export const WINDOWS = { perfect: 0.035, great: 0.07, good: 0.11 }
+export interface Windows {
+  perfect: number
+  great: number
+  good: number
+}
+/** Janelas de acerto com assistência (segundos, para cada lado). */
+export const WINDOWS: Windows = { perfect: 0.035, great: 0.07, good: 0.11 }
+/** Sem assistência: só Perfeito/Ótimo; fora de ±70 ms é erro. */
+export const STRICT_WINDOWS: Windows = { perfect: 0.035, great: 0.07, good: 0.07 }
+/** Sem assistência, apertar a pista certa até este tempo antes da janela conta como erro ("cedo"). */
+export const EARLY_MISS = 0.18
 const POINTS: Record<Rating, number> = { perfect: 50, great: 40, good: 30 }
 const SUSTAIN_POINTS_PER_SEC = 60
 const STAR_DRAIN_PER_SEC = 1 / 28
@@ -25,6 +34,8 @@ export interface SessionEvents {
   onHit?(n: NoteState, rating: Rating, delta: number): void
   onMiss?(n: NoteState): void
   onWrongPress?(lane: number): void
+  /** Apertou cedo demais a pista da próxima nota (sem assistência): a nota conta como erro. */
+  onEarly?(n: NoteState): void
   onPhraseComplete?(): void
   onStarActivate?(): void
   onStarEnd?(): void
@@ -40,11 +51,11 @@ export interface SessionStats {
   total: number
 }
 
-export function ratingFor(delta: number): Rating | null {
+export function ratingFor(delta: number, w: Windows = WINDOWS): Rating | null {
   const a = Math.abs(delta)
-  if (a <= WINDOWS.perfect) return 'perfect'
-  if (a <= WINDOWS.great) return 'great'
-  if (a <= WINDOWS.good) return 'good'
+  if (a <= w.perfect) return 'perfect'
+  if (a <= w.great) return 'great'
+  if (a <= w.good) return 'good'
   return null
 }
 
@@ -61,7 +72,9 @@ export class GameSession {
   private readonly byLane: number[][] = Array.from({ length: LANES }, () => [])
   private readonly laneNext = new Array<number>(LANES).fill(0)
   private readonly holding: (NoteState | null)[] = new Array(LANES).fill(null)
-  private readonly phraseBroken: boolean[]
+  /** Frases de energia já quebradas (as notas voltam ao normal). */
+  readonly phraseBroken: boolean[]
+  private readonly win: Windows
   private readonly phraseRemaining: number[]
   private lastUpdate = -Infinity
 
@@ -78,8 +91,11 @@ export class GameSession {
     track: Track,
     private readonly events: SessionEvents = {},
     private readonly noFail = false,
-    private readonly wrongPress: WrongPressMode = 'ignore'
+    private readonly wrongPress: WrongPressMode = 'ignore',
+    /** Assistência de tempo (janela maior, sem erro por apertar cedo). */
+    private readonly assist = true
   ) {
+    this.win = assist ? WINDOWS : STRICT_WINDOWS
     const phrases = track.starPhrases
     this.phraseBroken = phrases.map(() => false)
     this.phraseRemaining = phrases.map(() => 0)
@@ -127,8 +143,16 @@ export class GameSession {
       const n = this.notes[list[i]]
       if (n.judged) continue
       const delta = t - n.time
-      if (delta < -WINDOWS.good) break
-      const rating = ratingFor(delta)
+      if (delta < -this.win.good) {
+        // sem assistência: apertar cedo demais a pista da nota que vem aí é erro
+        if (!this.assist && delta >= -EARLY_MISS) {
+          this.registerMiss(n)
+          this.events.onEarly?.(n)
+          return null
+        }
+        break
+      }
+      const rating = ratingFor(delta, this.win)
       if (rating) {
         this.registerHit(n, rating, delta, t)
         return n
@@ -179,7 +203,7 @@ export class GameSession {
           i++
           continue
         }
-        if (t - n.time > WINDOWS.good) {
+        if (t - n.time > this.win.good) {
           this.registerMiss(n)
           i++
           continue
@@ -220,8 +244,8 @@ export class GameSession {
       for (let i = this.laneNext[lane]; i < list.length; i++) {
         const n = this.notes[list[i]]
         if (n.judged) continue
-        if (n.time - t > WINDOWS.good) break
-        if (Math.abs(n.time - t) <= WINDOWS.good) return true
+        if (n.time - t > this.win.good) break
+        if (Math.abs(n.time - t) <= this.win.good) return true
       }
     }
     return false

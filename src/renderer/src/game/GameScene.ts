@@ -1,6 +1,7 @@
 // Cena de jogo: junta relógio de áudio, input, julgamento, pista e HUD.
 import type { Application, Ticker } from 'pixi.js'
 import { DIFFICULTY_LABEL, type AppConfig, type Difficulty } from '../../../shared/types'
+import { makePhrases } from '../autogen/analyze'
 import { trackEnd, type Track } from '../chart/model'
 import type { AudioEngine } from '../core/audioEngine'
 import { KeyboardInput, keyLabel } from '../core/input'
@@ -66,7 +67,11 @@ export class GameScene {
   private readonly overlay: HTMLElement
 
   private readonly tick = (t: Ticker) => this.frame(t.deltaMS / 1000)
-  private readonly onResize = () => this.layout()
+  private readonly onResize = () => {
+    // o PixiJS só redimensiona no próximo frame; força agora para a pista não usar o tamanho antigo
+    this.app.resize()
+    this.layout()
+  }
   private readonly onBlur = () => this.pause()
 
   constructor(
@@ -78,7 +83,9 @@ export class GameScene {
     private readonly hudRoot: HTMLElement,
     private readonly onEnd: (r: GameResult | null, retry: boolean) => void
   ) {
-    this.track = song.chart.tracks[difficulty]!
+    const base = song.chart.tracks[difficulty]!
+    // charts sem frases de especial ganham frases automáticas (notas estrela)
+    this.track = base.starPhrases.length ? base : { ...base, starPhrases: makePhrases(base.notes) }
     const lastNote = trackEnd(this.track)
     this.endTime = Math.min(song.duration, lastNote + 4)
     this.highway = new Highway(app, config.keys.lanes.map(keyLabel), lookFromConfig(config))
@@ -146,11 +153,18 @@ export class GameScene {
           if (prev >= 20) this.showMessage('COMBO PERDIDO', '#ff6b6b')
         },
         onPhraseComplete: () => {
+          // trovão: frase de notas estrela completa enche o especial
+          this.engine.playThunder()
+          this.highway.thunder()
+          this.energyFill.parentElement!.classList.remove('charge')
+          void this.energyFill.offsetWidth
+          this.energyFill.parentElement!.classList.add('charge')
           if (this.session.energy >= 0.5 && !this.session.starActive && !this.readyNotified) {
             this.readyNotified = true
             this.showMessage(`ESPECIAL PRONTO! (${keyLabel(this.config.keys.starPower)})`, '#7ff6ff')
-          }
+          } else if (!this.session.starActive) this.showMessage('+ ESPECIAL', '#7ff6ff')
         },
+        onEarly: () => this.showJudgeText('CEDO!', '#ff6b6b'),
         onStarActivate: () => {
           this.readyNotified = false
           this.engine.playWhoosh()
@@ -159,7 +173,8 @@ export class GameScene {
         onFail: () => this.fail()
       },
       this.config.noFail,
-      this.config.wrongPress ?? 'ignore'
+      this.config.wrongPress ?? 'ignore',
+      this.config.timingAssist ?? false
     )
   }
 
@@ -211,6 +226,7 @@ export class GameScene {
       starActive: this.session.starActive,
       energy: this.session.energy,
       starPhraseNotes: true,
+      brokenPhrases: this.session.phraseBroken,
       dt: Math.min(0.1, dt)
     })
     this.updateHud(t)
@@ -255,6 +271,10 @@ export class GameScene {
   private judgeTimer = 0
   private showJudge(r: Rating): void {
     const [text, color] = RATING_TEXT[r]
+    this.showJudgeText(text, color)
+  }
+
+  private showJudgeText(text: string, color: string): void {
     this.judgeEl.textContent = text
     this.judgeEl.style.color = color
     this.judgeEl.classList.remove('pop')

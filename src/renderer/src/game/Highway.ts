@@ -39,6 +39,8 @@ export interface HighwayFrame {
   starActive: boolean
   energy: number
   starPhraseNotes: boolean
+  /** Frases quebradas: as notas delas deixam de ser estrela. */
+  brokenPhrases?: boolean[]
   dt: number
 }
 
@@ -69,6 +71,10 @@ export class Highway {
   private readonly laneColors: number[]
   private readonly sustainStyle: SustainStyle
   private readonly K: number
+  private readonly widthScale: number
+  private readonly bolt = new Graphics()
+  private thunderLife = 0
+  private boltPaths: [number, number][][] = []
   /** Posição da linha de acerto (fração da altura da tela). */
   private readonly hitFrac: number
   /** Profundidade da borda de baixo da pista (abaixo da linha de acerto). */
@@ -104,6 +110,7 @@ export class Highway {
     this.sustainStyle = look?.sustainStyle ?? 'wave'
     this.K = look?.k ?? 4.5
     this.hitFrac = look?.hitFrac ?? 0.86
+    this.widthScale = look?.highwayScale ?? 1
     const style = look?.gemStyle ?? 'classic'
     const own = <T extends Texture>(t: T): T => {
       this.ownTextures.push(t)
@@ -123,7 +130,8 @@ export class Highway {
     this.backGlow.tint = this.theme.glow
     this.backGlow.alpha = this.theme.glowAlpha
 
-    this.root.addChild(this.bg, this.backGlow, this.body, this.beamLayer, this.dynamic, this.fade, this.fretLayer, this.noteLayer, this.fxLayer)
+    this.root.addChild(this.bg, this.backGlow, this.body, this.beamLayer, this.dynamic, this.fade, this.fretLayer, this.noteLayer, this.fxLayer, this.bolt)
+    this.bolt.blendMode = 'add'
     for (let i = 0; i < 5; i++) {
       const beam = new Sprite(this.beamTex)
       beam.anchor.set(0.5, 1)
@@ -168,7 +176,7 @@ export class Highway {
     this.hitY = h * this.hitFrac
     // pista mais inclinada = base mais larga (como uma câmera mais baixa)
     const widen = Math.min(1.25, 0.9 + this.K * 0.06)
-    this.width = Math.min(w * 0.62, h * 0.78 * widen)
+    this.width = Math.min(w * 0.62, h * 0.78 * widen) * this.widthScale
     const topY = h * 0.03
     const top = 1 / (1 + this.K)
     const D = (this.hitY - topY) / (1 - top)
@@ -366,7 +374,7 @@ export class Highway {
       const nz = z(n.time)
       if (nz > 1.02) break
       const lanePos = this.laneCenter(n.lane)
-      const inStar = n.phrase >= 0 && f.starPhraseNotes
+      const inStar = n.phrase >= 0 && f.starPhraseNotes && !f.brokenPhrases?.[n.phrase]
       // sustain
       if (n.sustain > 0) {
         const held = f.holding[n.lane] === n
@@ -394,6 +402,8 @@ export class Highway {
     for (let i = used; i < this.notePool.length; i++) this.notePool[i].visible = false
     this.noteLayer.sortableChildren = true
 
+    this.drawThunder(f.dt)
+
     // efeitos
     for (let i = this.particles.length - 1; i >= 0; i--) {
       const p = this.particles[i]
@@ -416,6 +426,54 @@ export class Highway {
       if (k >= 1) {
         r.s.destroy()
         this.rings.splice(i, 1)
+      }
+    }
+  }
+
+  /** Trovão: frase de especial completa (raios descendo a pista + clarão). */
+  thunder(): void {
+    this.thunderLife = 1
+    this.boltPaths = []
+    const count = 3
+    for (let b = 0; b < count; b++) {
+      const path: [number, number][] = []
+      let pos = (Math.random() - 0.5) * 0.7
+      const target = this.laneCenter(Math.floor(Math.random() * 5))
+      for (let k = 0; k <= 14; k++) {
+        const z = 1 - k / 14
+        const pull = k / 14
+        pos = pos * (1 - pull * 0.35) + target * pull * 0.35 + (Math.random() - 0.5) * 0.16
+        path.push([k === 14 ? target : pos, z])
+      }
+      this.boltPaths.push(path)
+    }
+    for (let i = 0; i < 5; i++) this.hit(i, 'perfect', true)
+  }
+
+  private drawThunder(dt: number): void {
+    const g = this.bolt
+    g.clear()
+    if (this.thunderLife <= 0) return
+    this.thunderLife = Math.max(0, this.thunderLife - dt / 0.75)
+    const life = this.thunderLife
+    // clarão na pista
+    const zb = this.zBottom
+    g.poly([
+      this.x(-0.5, 1), this.y(1), this.x(0.5, 1), this.y(1),
+      this.x(0.5, zb), this.y(zb), this.x(-0.5, zb), this.y(zb)
+    ]).fill({ color: 0x9fe8ff, alpha: 0.32 * life * life })
+    g.rect(0, 0, this.w, this.h).fill({ color: 0xffffff, alpha: 0.12 * life * life * life })
+    // raios (piscando)
+    if (life < 0.35 && Math.random() < 0.5) return
+    for (const path of this.boltPaths) {
+      for (const [width, color, alpha] of [[9, 0x4fd8ff, 0.5], [3.5, 0xffffff, 1]] as const) {
+        path.forEach(([p, z], k) => {
+          const px = this.x(p, z)
+          const py = this.y(z)
+          if (k === 0) g.moveTo(px, py)
+          else g.lineTo(px, py)
+        })
+        g.stroke({ width: width * (0.5 + life * 0.5), color, alpha: alpha * life })
       }
     }
   }

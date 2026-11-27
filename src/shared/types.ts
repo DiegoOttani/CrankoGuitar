@@ -72,6 +72,12 @@ export interface AppConfig {
   highwayTilt: number
   /** Altura dos botões/linha de acerto (0 = embaixo, 10 = meio da tela). */
   fretHeight: number
+  /** Largura da pista (0.6 a 1.2 do tamanho padrão). */
+  highwayScale: number
+  /** Zoom da interface (menus e placar), 0.6 a 1.4. */
+  uiZoom: number
+  /** Assistência de tempo: janela maior (com "Bom") e apertar cedo não conta como erro. */
+  timingAssist: boolean
   theme: ThemeId
   gemStyle: GemStyle
   sustainStyle: SustainStyle
@@ -94,6 +100,9 @@ export const DEFAULT_CONFIG: AppConfig = {
   wrongPress: 'ignore',
   highwayTilt: 6,
   fretHeight: 0,
+  highwayScale: 1,
+  uiZoom: 1,
+  timingAssist: false,
   theme: 'neon',
   gemStyle: 'classic',
   sustainStyle: 'wave',
@@ -165,5 +174,7 @@ export interface CrankoApi {
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
   fileUrl(path: string): string
   toggleFullscreen(): Promise<void>
+  /** Zoom da página inteira (1 = 100%). */
+  setZoom(factor: number): void
   quit(): void
 }

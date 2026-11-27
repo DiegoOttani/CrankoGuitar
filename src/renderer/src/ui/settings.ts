@@ -16,7 +16,11 @@ export function settingsScreen(): Screen {
   let capturing: { el: HTMLButtonElement; set: (code: string) => void; label: string } | null = null
   const preview = new HighwayPreview(structuredClone(cfg))
 
-  const save = () => void app.saveConfig(structuredClone(cfg))
+  const save = () => {
+    // o zoom pode ter mudado pelo atalho Ctrl +/−; não sobrescreve
+    cfg.uiZoom = app.config.uiZoom
+    void app.saveConfig(structuredClone(cfg))
+  }
   /** Salva e atualiza a prévia (mudanças visuais). */
   const saveLook = () => {
     save()
@@ -116,6 +120,24 @@ export function settingsScreen(): Screen {
     saveLook()
   }
 
+  /** Zoom da interface: aplica ao soltar o slider (aplicar ao arrastar mexe no layout embaixo do mouse). */
+  function zoomSlider() {
+    const fmt = (v: number) => `${Math.round(v * 100)}%`
+    const out = h('span', { class: 'val' }, fmt(cfg.uiZoom))
+    const input = h('input', { type: 'range', min: 0.6, max: 1.4, step: 0.05, value: cfg.uiZoom }) as HTMLInputElement
+    input.oninput = () => (out.textContent = fmt(Number(input.value)))
+    input.onchange = () => {
+      cfg.uiZoom = Number(input.value)
+      void app.saveConfig({ ...app.config, uiZoom: cfg.uiZoom })
+    }
+    return h(
+      'div',
+      {},
+      h('label', { class: 'setting' }, h('span', { class: 'name' }, 'Zoom da interface'), input, out),
+      h('p', { class: 'dim small' }, 'Diminua se em tela cheia os menus e o placar ficarem grandes demais. Atalhos: Ctrl + / Ctrl − / Ctrl 0.')
+    )
+  }
+
   const offsetOut = h('span', { class: 'val' }, `${cfg.audioOffsetMs} ms`)
   const offsetInput = h('input', { type: 'range', min: -200, max: 400, step: 1, value: cfg.audioOffsetMs }) as HTMLInputElement
   offsetInput.oninput = () => {
@@ -168,6 +190,8 @@ export function settingsScreen(): Screen {
             slider('Inclinação da pista', 0, 10, 0.5, () => cfg.highwayTilt, (v) => (cfg.highwayTilt = v), (v) => v.toFixed(1), true),
             slider('Altura dos botões', 0, 10, 0.5, () => cfg.fretHeight, (v) => (cfg.fretHeight = v), (v) => (v === 0 ? 'Embaixo' : v.toFixed(1)), true),
             h('p', { class: 'dim small' }, 'Suba os botões se, em tela cheia, eles ficarem baixos demais para enxergar bem.'),
+            slider('Largura da pista', 0.6, 1.2, 0.05, () => cfg.highwayScale, (v) => (cfg.highwayScale = v), (v) => `${Math.round(v * 100)}%`, true),
+            zoomSlider(),
             h('div', { class: 'opt-title' }, 'Estilo das notas'),
             choices(GEM_STYLES, () => cfg.gemStyle, (v: GemStyle) => (cfg.gemStyle = v)),
             h('div', { class: 'opt-title' }, 'Cores das pistas'),
@@ -242,6 +266,12 @@ export function settingsScreen(): Screen {
         slider('Velocidade das notas', 1, 10, 0.5, () => cfg.noteSpeed, (v) => (cfg.noteSpeed = v), (v) => v.toFixed(1), true),
         h('label', { class: 'setting wide' }, h('span', { class: 'name' }, 'Tecla errada / cedo'), wrongSelect),
         h('p', { class: 'dim small' }, 'O que acontece ao apertar uma pista sem nota ou antes da hora. "Ignorar" é o mais tranquilo: só perde vida quem deixa a nota passar.'),
+        toggle('Assistência de tempo', () => cfg.timingAssist, (v) => (cfg.timingAssist = v)),
+        h(
+          'p',
+          { class: 'dim small' },
+          'Desligada (padrão): só vale Perfeito (±35 ms) e Ótimo (±70 ms); apertar a pista da nota cedo demais é erro, e atrasado também. Ligada: janela maior com "Bom" (±110 ms) e apertar cedo não erra.'
+        ),
         toggle('Modo sem falha', () => cfg.noFail, (v) => (cfg.noFail = v)),
         toggle('Mostrar FPS', () => cfg.showFps, (v) => (cfg.showFps = v))
       ),

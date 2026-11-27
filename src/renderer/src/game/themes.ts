@@ -98,6 +98,8 @@ export interface Look {
   k: number
   /** Linha de acerto como fração da altura da tela. */
   hitFrac: number
+  /** Largura da pista em relação ao padrão. */
+  highwayScale: number
 }
 
 /** Converte a altura dos botões 0..10 da config em fração da tela. */
@@ -119,7 +121,8 @@ export function lookFromConfig(cfg: AppConfig): Look {
     laneCss,
     laneColors: laneCss.map(hexToNum),
     k: tiltToK(cfg.highwayTilt ?? 6),
-    hitFrac: fretHeightToFrac(cfg.fretHeight ?? 0)
+    hitFrac: fretHeightToFrac(cfg.fretHeight ?? 0),
+    highwayScale: Math.max(0.5, Math.min(1.3, cfg.highwayScale ?? 1))
   }
 }
 
