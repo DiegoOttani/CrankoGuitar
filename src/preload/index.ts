@@ -11,6 +11,7 @@ const api: CrankoApi = {
   setRecord: (key, rec) => ipcRenderer.invoke('records:set', key, rec),
   importDialog: (kind) => ipcRenderer.invoke('import:dialog', kind),
   importPaths: (paths) => ipcRenderer.invoke('import:paths', paths),
+  deleteSong: (id) => ipcRenderer.invoke('library:delete', id),
   pathForFile: (file) => webUtils.getPathForFile(file),
   openLibraryFolder: () => ipcRenderer.invoke('library:open'),
   libraryDir: () => ipcRenderer.invoke('library:dir'),

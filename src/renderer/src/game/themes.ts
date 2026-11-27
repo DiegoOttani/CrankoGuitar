@@ -96,6 +96,13 @@ export interface Look {
   laneColors: number[]
   /** Intensidade da perspectiva (K). */
   k: number
+  /** Linha de acerto como fração da altura da tela. */
+  hitFrac: number
+}
+
+/** Converte a altura dos botões 0..10 da config em fração da tela. */
+export function fretHeightToFrac(v: number): number {
+  return 0.86 - Math.max(0, Math.min(10, v)) * 0.028
 }
 
 /** Converte a inclinação 0..10 da config na constante de perspectiva. */
@@ -111,7 +118,8 @@ export function lookFromConfig(cfg: AppConfig): Look {
     sustainStyle: cfg.sustainStyle ?? 'wave',
     laneCss,
     laneColors: laneCss.map(hexToNum),
-    k: tiltToK(cfg.highwayTilt ?? 6)
+    k: tiltToK(cfg.highwayTilt ?? 6),
+    hitFrac: fretHeightToFrac(cfg.fretHeight ?? 0)
   }
 }
 

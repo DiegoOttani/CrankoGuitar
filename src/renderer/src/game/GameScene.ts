@@ -180,9 +180,15 @@ export class GameScene {
     const w = this.app.screen.width
     const h = this.app.screen.height
     this.highway.layout(w, h)
-    const { left, right } = this.highway.edges
+    const { left, right, hitY } = this.highway.edges
     this.leftPanel.style.right = `${w - left + 24}px`
     this.rightPanel.style.left = `${right + 24}px`
+    // painéis e textos acompanham a altura da linha de acerto
+    const bottom = `${Math.max(8, h - hitY - h * 0.02)}px`
+    this.leftPanel.style.bottom = bottom
+    this.rightPanel.style.bottom = bottom
+    this.judgeEl.style.top = `${hitY - h * 0.28}px`
+    this.msgEl.style.top = `${Math.min(h * 0.34, hitY - h * 0.45)}px`
   }
 
   private onLane(lane: number, down: boolean, ts: number): void {

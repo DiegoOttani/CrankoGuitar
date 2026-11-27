@@ -166,6 +166,8 @@ export function settingsScreen(): Screen {
               themeSwatch
             ),
             slider('Inclinação da pista', 0, 10, 0.5, () => cfg.highwayTilt, (v) => (cfg.highwayTilt = v), (v) => v.toFixed(1), true),
+            slider('Altura dos botões', 0, 10, 0.5, () => cfg.fretHeight, (v) => (cfg.fretHeight = v), (v) => (v === 0 ? 'Embaixo' : v.toFixed(1)), true),
+            h('p', { class: 'dim small' }, 'Suba os botões se, em tela cheia, eles ficarem baixos demais para enxergar bem.'),
             h('div', { class: 'opt-title' }, 'Estilo das notas'),
             choices(GEM_STYLES, () => cfg.gemStyle, (v: GemStyle) => (cfg.gemStyle = v)),
             h('div', { class: 'opt-title' }, 'Cores das pistas'),

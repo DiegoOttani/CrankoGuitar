@@ -70,6 +70,8 @@ export interface AppConfig {
   wrongPress: WrongPressMode
   /** Inclinação da pista (0 = quase reta, 10 = bem inclinada). */
   highwayTilt: number
+  /** Altura dos botões/linha de acerto (0 = embaixo, 10 = meio da tela). */
+  fretHeight: number
   theme: ThemeId
   gemStyle: GemStyle
   sustainStyle: SustainStyle
@@ -91,6 +93,7 @@ export const DEFAULT_CONFIG: AppConfig = {
   lastDifficulty: 'medium',
   wrongPress: 'ignore',
   highwayTilt: 6,
+  fretHeight: 0,
   theme: 'neon',
   gemStyle: 'classic',
   sustainStyle: 'wave',
@@ -152,6 +155,8 @@ export interface CrankoApi {
   setRecord(key: string, rec: ScoreRecord): Promise<void>
   importDialog(kind: 'files' | 'folder'): Promise<ImportResult>
   importPaths(paths: string[]): Promise<ImportResult>
+  /** Move a música (pasta Clone Hero ou arquivo de áudio + cache) para a Lixeira. */
+  deleteSong(id: string): Promise<{ ok: boolean; error?: string }>
   pathForFile(file: File): string
   openLibraryFolder(): Promise<void>
   libraryDir(): Promise<string>

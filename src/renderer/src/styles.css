@@ -1181,3 +1181,28 @@ body {
   min-width: 0;
   width: 100%;
 }
+
+/* ---------- excluir música ---------- */
+.detail-actions {
+  flex-wrap: wrap;
+}
+.btn.delete {
+  margin-left: auto;
+  color: #ff8a8a;
+}
+.btn.delete:hover:not(:disabled) {
+  border-color: var(--bad);
+}
+.btn.danger {
+  background: linear-gradient(180deg, #ff5a5a, #c81e1e);
+  border-color: #ff8a8a;
+  color: #fff;
+}
+.delete-confirm {
+  margin-left: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: #ff8a8a;
+  font-weight: 700;
+}

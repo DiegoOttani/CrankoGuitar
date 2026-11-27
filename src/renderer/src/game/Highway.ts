@@ -69,6 +69,8 @@ export class Highway {
   private readonly laneColors: number[]
   private readonly sustainStyle: SustainStyle
   private readonly K: number
+  /** Posição da linha de acerto (fração da altura da tela). */
+  private readonly hitFrac: number
   /** Profundidade da borda de baixo da pista (abaixo da linha de acerto). */
   private zBottom = -0.12
 
@@ -101,6 +103,7 @@ export class Highway {
     this.laneColors = laneCss.map((c) => parseInt(c.slice(1), 16))
     this.sustainStyle = look?.sustainStyle ?? 'wave'
     this.K = look?.k ?? 4.5
+    this.hitFrac = look?.hitFrac ?? 0.86
     const style = look?.gemStyle ?? 'classic'
     const own = <T extends Texture>(t: T): T => {
       this.ownTextures.push(t)
@@ -162,7 +165,7 @@ export class Highway {
     this.w = w
     this.h = h
     this.cx = w / 2
-    this.hitY = h * 0.86
+    this.hitY = h * this.hitFrac
     // pista mais inclinada = base mais larga (como uma câmera mais baixa)
     const widen = Math.min(1.25, 0.9 + this.K * 0.06)
     this.width = Math.min(w * 0.62, h * 0.78 * widen)
@@ -171,7 +174,7 @@ export class Highway {
     const D = (this.hitY - topY) / (1 - top)
     this.vanishY = this.hitY - D
     // a borda de baixo fica numa posição fixa da tela, qualquer que seja a inclinação
-    const bottomY = this.hitY + (h - this.hitY) * 0.75
+    const bottomY = this.hitY + Math.min((h - this.hitY) * 0.75, h * 0.11)
     const sb = (bottomY - this.vanishY) / D
     this.zBottom = (1 / sb - 1) / this.K
     this.drawStatic()

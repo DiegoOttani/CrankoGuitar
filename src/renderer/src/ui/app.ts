@@ -75,6 +75,13 @@ class CrankoApp {
     await window.cranko.setConfig(cfg)
   }
 
+  /** Esquece a música (após excluir). */
+  forgetSong(id: string): void {
+    if (this.lastLoaded?.entry.id === id) this.lastLoaded = null
+    if (this.selectedSongId === id) this.selectedSongId = null
+    if (this.songs) this.songs = this.songs.filter((s) => s.id !== id)
+  }
+
   async refreshSongs(): Promise<SongEntry[]> {
     this.songs = await window.cranko.scanLibrary()
     return this.songs

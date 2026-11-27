@@ -16,6 +16,7 @@ export function songSelectScreen(): Screen {
   let diffs: Difficulty[] = []
   let difficulty: Difficulty = app.config.lastDifficulty
   let peekToken = 0
+  let confirmingDelete = false
   const preview = new Audio()
   preview.volume = 0
   let fadeTimer = 0
@@ -110,6 +111,7 @@ export function songSelectScreen(): Screen {
       return
     }
     selected = s
+    confirmingDelete = false
     app.selectedSongId = s.id
     chart = null
     diffs = availableDifficulties(null, s)
@@ -219,7 +221,37 @@ export function songSelectScreen(): Screen {
         h('button', { class: 'btn primary big', disabled: loading || !diffs.length, onclick: play }, '▶  JOGAR'),
         s.source === 'audio' && s.hasAutoChart
           ? h('button', { class: 'btn ghost', onclick: () => void regenerate() }, 'Regerar notas')
-          : null
+          : null,
+        confirmingDelete
+          ? h(
+              'span',
+              { class: 'delete-confirm' },
+              'Excluir esta música?',
+              h('button', { class: 'btn danger', onclick: () => void removeSong() }, 'Sim, excluir'),
+              h(
+                'button',
+                {
+                  class: 'btn ghost',
+                  onclick: () => {
+                    confirmingDelete = false
+                    renderDetail()
+                  }
+                },
+                'Cancelar'
+              )
+            )
+          : h(
+              'button',
+              {
+                class: 'btn ghost delete',
+                title: 'Excluir música (vai para a Lixeira)',
+                onclick: () => {
+                  confirmingDelete = true
+                  renderDetail(loading)
+                }
+              },
+              '🗑 Excluir'
+            )
       ),
       h('p', { class: 'dim keys-hint' }, '↑↓ escolher · ←→ dificuldade · Enter jogar')
     )
@@ -229,6 +261,29 @@ export function songSelectScreen(): Screen {
     if (!selected || !diffs.includes(difficulty)) return
     stopPreview()
     void app.play(selected, difficulty)
+  }
+
+  async function removeSong() {
+    if (!selected) return
+    const s = selected
+    stopPreview()
+    const idx = filtered.findIndex((x) => x.id === s.id)
+    const res = await window.cranko.deleteSong(s.id)
+    if (!res.ok) {
+      toast('Não foi possível excluir: ' + (res.error ?? ''), 'error')
+      confirmingDelete = false
+      renderDetail()
+      return
+    }
+    toast(`"${s.name}" foi para a Lixeira`)
+    app.forgetSong(s.id)
+    songs = songs.filter((x) => x.id !== s.id)
+    selected = null
+    confirmingDelete = false
+    detail.innerHTML = ''
+    applyFilter()
+    const next = filtered[Math.min(idx, filtered.length - 1)]
+    if (next) void select(next)
   }
 
   async function regenerate() {

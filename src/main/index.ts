@@ -7,6 +7,7 @@ import { encoreDownload, encoreSearch } from './encore'
 import {
   AUDIO_EXT,
   assertInLibrary,
+  deleteSong,
   getLibraryRoot,
   importPaths,
   scanLibrary,
@@ -53,6 +54,14 @@ function registerIpc(): void {
   ipcMain.handle('library:scan', () => scanLibrary())
   ipcMain.handle('library:dir', () => getLibraryRoot())
   ipcMain.handle('library:open', () => shell.openPath(getLibraryRoot()))
+  ipcMain.handle('library:delete', async (_e, id: string) => {
+    try {
+      await deleteSong(id)
+      return { ok: true }
+    } catch (e) {
+      return { ok: false, error: e instanceof Error ? e.message : String(e) }
+    }
+  })
   ipcMain.handle('file:read', async (_e, p: string) => fs.readFile(assertInLibrary(p)))
   ipcMain.handle('autochart:write', (_e, id: string, json: string) => writeAutoChart(id, json))
   ipcMain.handle('config:get', () => getConfig())

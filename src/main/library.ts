@@ -2,6 +2,7 @@ import { promises as fs, createReadStream, createWriteStream } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { Readable } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
+import { shell } from 'electron'
 import { SngStream } from 'parse-sng'
 import type { ImportResult, SongEntry } from '../shared/types'
 
@@ -206,6 +207,36 @@ export async function scanLibrary(): Promise<SongEntry[]> {
   await walk(libraryRoot, out, 0)
   out.sort((a, b) => a.artist.localeCompare(b.artist) || a.name.localeCompare(b.name))
   return out
+}
+
+/**
+ * Exclui uma música da biblioteca, mandando para a Lixeira (dá para recuperar).
+ * Músicas Clone Hero: a pasta inteira. Áudio solto: o arquivo e o chart gerado em cache.
+ */
+export async function deleteSong(songId: string): Promise<void> {
+  const target = assertInLibrary(join(libraryRoot, songId))
+  if (target === libraryRoot) throw new Error('Caminho inválido')
+  const st = await fs.stat(target)
+  if (st.isDirectory()) {
+    await shell.trashItem(target)
+  } else {
+    await shell.trashItem(target)
+    const cache = target + AUTOCHART_SUFFIX
+    try {
+      await fs.access(cache)
+      await shell.trashItem(cache)
+    } catch {
+      /* sem cache */
+    }
+  }
+  // remove pastas que ficaram vazias (exceto a raiz da biblioteca)
+  let dir = dirname(target)
+  while (dir !== libraryRoot && dir.startsWith(libraryRoot + sep)) {
+    const rest = await readDirSafe(dir)
+    if (rest.length) break
+    await fs.rmdir(dir).catch(() => undefined)
+    dir = dirname(dir)
+  }
 }
 
 export async function writeAutoChart(songId: string, json: string): Promise<string> {
