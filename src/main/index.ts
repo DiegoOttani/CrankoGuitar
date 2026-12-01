@@ -2,7 +2,7 @@ import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
-import type { AppConfig, EncoreChart, ScoreRecord } from '../shared/types'
+import type { AppConfig, EncoreChart, EncoreFilters, ScoreRecord } from '../shared/types'
 import { encoreDownload, encoreSearch } from './encore'
 import {
   AUDIO_EXT,
@@ -84,7 +84,9 @@ function registerIpc(): void {
     if (res.canceled) return { imported: 0, errors: [] }
     return importPaths(res.filePaths)
   })
-  ipcMain.handle('encore:search', (_e, q: string, page: number) => encoreSearch(q, page))
+  ipcMain.handle('encore:search', (_e, q: string, page: number, filters?: EncoreFilters) =>
+    encoreSearch(q, page, filters)
+  )
   ipcMain.handle('encore:download', async (e, chart: EncoreChart) => {
     try {
       await encoreDownload(chart, (p) => e.sender.send('encore:progress', p))

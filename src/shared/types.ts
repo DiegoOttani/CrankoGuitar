@@ -140,6 +140,57 @@ export interface EncoreChart {
   hasVideoBackground?: boolean
 }
 
+/** Filtros da busca avançada do Encore. Campos vazios/null não filtram. */
+export interface EncoreFilters {
+  artist: string
+  /** Nome do artista exatamente igual (só a banda, sem covers/parcerias). */
+  artistExact: boolean
+  album: string
+  genre: string
+  charter: string
+  /** Dificuldade da guitarra (0–6). */
+  minDiff: number | null
+  maxDiff: number | null
+  minYear: number | null
+  maxYear: number | null
+  /** Duração em minutos. */
+  minLength: number | null
+  maxLength: number | null
+  onlySolos: boolean
+  noIssues: boolean
+}
+
+export const EMPTY_ENCORE_FILTERS: EncoreFilters = {
+  artist: '',
+  artistExact: true,
+  album: '',
+  genre: '',
+  charter: '',
+  minDiff: null,
+  maxDiff: null,
+  minYear: null,
+  maxYear: null,
+  minLength: null,
+  maxLength: null,
+  onlySolos: false,
+  noIssues: false
+}
+
+/** Quantos filtros estão ativos (0 = busca simples). */
+export function countEncoreFilters(f: EncoreFilters): number {
+  return [
+    f.artist.trim(),
+    f.album.trim(),
+    f.genre.trim(),
+    f.charter.trim(),
+    f.minDiff !== null || f.maxDiff !== null,
+    f.minYear !== null || f.maxYear !== null,
+    f.minLength !== null || f.maxLength !== null,
+    f.onlySolos,
+    f.noIssues
+  ].filter(Boolean).length
+}
+
 export interface EncoreSearchResult {
   found: number
   page: number
@@ -175,7 +226,7 @@ export interface CrankoApi {
   pathForFile(file: File): string
   openLibraryFolder(): Promise<void>
   libraryDir(): Promise<string>
-  encoreSearch(query: string, page: number): Promise<EncoreSearchResult>
+  encoreSearch(query: string, page: number, filters?: EncoreFilters): Promise<EncoreSearchResult>
   encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string }>
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
   fileUrl(path: string): string

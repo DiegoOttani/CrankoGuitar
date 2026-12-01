@@ -15,7 +15,7 @@ const api: CrankoApi = {
   pathForFile: (file) => webUtils.getPathForFile(file),
   openLibraryFolder: () => ipcRenderer.invoke('library:open'),
   libraryDir: () => ipcRenderer.invoke('library:dir'),
-  encoreSearch: (q, page) => ipcRenderer.invoke('encore:search', q, page),
+  encoreSearch: (q, page, filters) => ipcRenderer.invoke('encore:search', q, page, filters),
   encoreDownload: (chart) => ipcRenderer.invoke('encore:download', chart),
   onDownloadProgress: (cb) => {
     const fn = (_e: unknown, p: DownloadProgress): void => cb(p)

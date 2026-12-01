@@ -1,23 +1,85 @@
 import { promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import type { DownloadProgress, EncoreChart, EncoreSearchResult } from '../shared/types'
+import {
+  countEncoreFilters,
+  type DownloadProgress,
+  type EncoreChart,
+  type EncoreFilters,
+  type EncoreSearchResult
+} from '../shared/types'
 import { extractSng, getLibraryRoot, sanitizeName } from './library'
 
 const SEARCH_URL = 'https://api.enchor.us/search'
+const ADVANCED_URL = 'https://api.enchor.us/search/advanced'
 const FILES_URL = 'https://files.enchor.us'
 
-export async function encoreSearch(query: string, page: number): Promise<EncoreSearchResult> {
-  const res = await fetch(SEARCH_URL, {
+/** Texto para a busca avançada: `exact` = igual (sem diferenciar maiúsculas), `exclude` = não contém. */
+const textField = (value = '', exact = false) => ({ value: value.trim().slice(0, 200), exact, exclude: false })
+
+/** Número dentro de [min, max] ou null. */
+function num(v: unknown, min: number, max: number): number | null {
+  const n = typeof v === 'number' ? v : v == null || v === '' ? NaN : Number(v)
+  return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null
+}
+
+function advancedBody(query: string, page: number, f: EncoreFilters): Record<string, unknown> {
+  return {
+    instrument: 'guitar',
+    difficulty: null,
+    drumType: null,
+    source: 'website',
+    // na busca avançada o texto livre vira "nome da música contém"
+    name: textField(query),
+    artist: textField(f.artist, f.artistExact),
+    album: textField(f.album),
+    genre: textField(f.genre),
+    year: textField(),
+    charter: textField(f.charter),
+    minLength: num(f.minLength, 0, 600),
+    maxLength: num(f.maxLength, 0, 600),
+    minIntensity: num(f.minDiff, 0, 6),
+    maxIntensity: num(f.maxDiff, 0, 6),
+    minAverageNPS: null,
+    maxAverageNPS: null,
+    minMaxNPS: null,
+    maxMaxNPS: null,
+    minYear: num(f.minYear, 1900, 2100),
+    maxYear: num(f.maxYear, 1900, 2100),
+    modifiedAfter: null,
+    hash: '',
+    trackHash: '',
+    hasSoloSections: f.onlySolos ? true : null,
+    hasForcedNotes: null,
+    hasOpenNotes: null,
+    hasTapNotes: null,
+    hasLyrics: null,
+    hasVocals: null,
+    hasRollLanes: null,
+    has2xKick: null,
+    hasIssues: f.noIssues ? false : null,
+    hasVideoBackground: null,
+    modchart: null,
+    page: Math.max(1, page)
+  }
+}
+
+export async function encoreSearch(query: string, page: number, filters?: EncoreFilters): Promise<EncoreSearchResult> {
+  const advanced = filters && countEncoreFilters(filters) > 0
+  const res = await fetch(advanced ? ADVANCED_URL : SEARCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      search: query,
-      page: Math.max(1, page),
-      instrument: 'guitar',
-      difficulty: null,
-      drumType: null,
-      source: 'website'
-    })
+    body: JSON.stringify(
+      advanced
+        ? advancedBody(query, page, filters)
+        : {
+            search: query,
+            page: Math.max(1, page),
+            instrument: 'guitar',
+            difficulty: null,
+            drumType: null,
+            source: 'website'
+          }
+    )
   })
   if (!res.ok) throw new Error(`Encore respondeu ${res.status}`)
   const j = (await res.json()) as { found: number; page: number; data: Record<string, unknown>[] }
