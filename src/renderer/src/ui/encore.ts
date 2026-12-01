@@ -1,4 +1,4 @@
-import { countEncoreFilters, EMPTY_ENCORE_FILTERS, type EncoreChart, type EncoreFilters } from '../../../shared/types'
+import { countEncoreFilters, EMPTY_ENCORE_FILTERS, type EncoreChart, type EncoreFilters, type SongEntry } from '../../../shared/types'
 import { app, type Screen } from './app'
 import { formatTime, h, toast } from './dom'
 
@@ -10,7 +10,27 @@ export function encoreScreen(): Screen {
   /** Resultados recebidos da API (inclui repetidos escondidos). */
   let loaded = 0
   const rows = new Map<string, HTMLElement>()
-  const downloaded = new Set<string>()
+  /** Baixadas nesta tela: md5 → id na biblioteca. */
+  const downloaded = new Map<string, string>()
+  /** Músicas da biblioteca, indexadas pelo md5 do Encore e por artista|música|charter. */
+  const byMd5 = new Map<string, string>()
+  const byKey = new Map<string, string>()
+  /** Atualizam o botão de cada linha (quando a biblioteca termina de carregar). */
+  const renderers = new Set<() => void>()
+  const songKey = (artist: string, name: string, charter: string) =>
+    [artist, name, charter].map((s) => s.trim().toLowerCase()).join('|')
+  function indexLibrary(songs: SongEntry[]) {
+    byMd5.clear()
+    byKey.clear()
+    for (const s of songs) {
+      if (s.encoreMd5) byMd5.set(s.encoreMd5, s.id)
+      const key = songKey(s.artist, s.name, s.charter)
+      if (!byKey.has(key)) byKey.set(key, s.id)
+    }
+    for (const r of renderers) r()
+  }
+  if (app.songs) indexLibrary(app.songs)
+  else void app.refreshSongs().then(indexLibrary, () => {})
   /** Versões repetidas (mesmo artista, música e charter) já mostradas. */
   const seen = new Set<string>()
   let hiddenDupes = 0
@@ -131,6 +151,7 @@ export function encoreScreen(): Screen {
       page = 1
       results.innerHTML = ''
       rows.clear()
+      renderers.clear()
       loaded = 0
       seen.clear()
       hiddenDupes = 0
@@ -225,20 +246,44 @@ export function encoreScreen(): Screen {
     return h('span', { class: 'dots', title: `Dificuldade ${n}/6` }, '●'.repeat(Math.min(6, n)) + '○'.repeat(Math.max(0, 6 - n)))
   }
 
+  /** Id da música na biblioteca, se esse chart já foi baixado (ou importado). */
+  function libraryIdFor(c: EncoreChart): string | undefined {
+    return downloaded.get(c.md5) ?? byMd5.get(c.md5) ?? byKey.get(songKey(c.artist, c.name, c.charter))
+  }
+
+  function openInLibrary(songId: string) {
+    app.selectedSongId = songId
+    void import('./songSelect').then((m) => app.show(m.songSelectScreen()))
+  }
+
   function row(c: EncoreChart) {
-    const btn = h('button', { class: 'btn primary small' }, downloaded.has(c.md5) ? '✓ Na biblioteca' : '⇩ Baixar') as HTMLButtonElement
+    const btn = h('button', { class: 'btn primary small' }) as HTMLButtonElement
     const bar = h('div', { class: 'dl-bar hidden' }, h('div', { class: 'dl-fill' }))
-    btn.disabled = downloaded.has(c.md5)
+    let downloading = false
+    const render = () => {
+      if (downloading) return
+      const id = libraryIdFor(c)
+      btn.disabled = false
+      btn.className = id ? 'btn small in-library' : 'btn primary small'
+      btn.textContent = id ? '▶ Na biblioteca' : '⇩ Baixar'
+      btn.title = id ? 'Já baixada: abrir na biblioteca' : ''
+    }
+    render()
     btn.onclick = async () => {
+      const id = libraryIdFor(c)
+      if (id) return openInLibrary(id)
+      downloading = true
       btn.disabled = true
       btn.textContent = 'Baixando…'
       bar.classList.remove('hidden')
       const res = await window.cranko.encoreDownload(c)
+      downloading = false
       if (res.ok) {
-        downloaded.add(c.md5)
-        btn.textContent = '✓ Na biblioteca'
+        if (res.songId) downloaded.set(c.md5, res.songId)
         app.songs = null // força nova leitura da biblioteca
         toast(`"${c.name}" baixada!`)
+        render()
+        if (!res.songId) btn.textContent = '✓ Baixada'
       } else {
         btn.disabled = false
         btn.textContent = 'Tentar de novo'
@@ -246,6 +291,7 @@ export function encoreScreen(): Screen {
       }
       bar.classList.add('hidden')
     }
+    renderers.add(render)
     const art = c.albumArtMd5
       ? h('img', { class: 'encore-art', src: `https://files.enchor.us/${c.albumArtMd5}.jpg`, loading: 'lazy', alt: '' })
       : h('div', { class: 'encore-art placeholder' })

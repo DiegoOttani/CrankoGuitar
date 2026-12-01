@@ -39,6 +39,8 @@ export interface SongEntry {
   hasAutoChart?: boolean
   /** Caminho do chart gerado em cache (para músicas de áudio). */
   autoChartFile?: string
+  /** md5 do chart no Chorus Encore, se foi baixado por lá. */
+  encoreMd5?: string
 }
 
 export interface KeyConfig {
@@ -227,7 +229,8 @@ export interface CrankoApi {
   openLibraryFolder(): Promise<void>
   libraryDir(): Promise<string>
   encoreSearch(query: string, page: number, filters?: EncoreFilters): Promise<EncoreSearchResult>
-  encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string }>
+  /** `songId`: id da música na biblioteca depois de baixada. */
+  encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string; songId?: string }>
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
   fileUrl(path: string): string
   toggleFullscreen(): Promise<void>

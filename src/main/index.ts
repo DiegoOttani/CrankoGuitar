@@ -89,8 +89,8 @@ function registerIpc(): void {
   )
   ipcMain.handle('encore:download', async (e, chart: EncoreChart) => {
     try {
-      await encoreDownload(chart, (p) => e.sender.send('encore:progress', p))
-      return { ok: true }
+      const songId = await encoreDownload(chart, (p) => e.sender.send('encore:progress', p))
+      return { ok: true, songId }
     } catch (err) {
       const error = (err as Error).message
       e.sender.send('encore:progress', { md5: chart.md5, received: 0, total: 0, done: true, error })

@@ -1,5 +1,5 @@
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { join, relative } from 'node:path'
 import {
   countEncoreFilters,
   type DownloadProgress,
@@ -7,7 +7,7 @@ import {
   type EncoreFilters,
   type EncoreSearchResult
 } from '../shared/types'
-import { extractSng, getLibraryRoot, sanitizeName } from './library'
+import { ENCORE_MARKER, extractSng, getLibraryRoot, sanitizeName } from './library'
 
 const SEARCH_URL = 'https://api.enchor.us/search'
 const ADVANCED_URL = 'https://api.enchor.us/search/advanced'
@@ -106,7 +106,7 @@ export async function encoreSearch(query: string, page: number, filters?: Encore
 export async function encoreDownload(
   chart: EncoreChart,
   onProgress: (p: DownloadProgress) => void
-): Promise<void> {
+): Promise<string> {
   if (!/^[0-9a-f]{32}$/i.test(chart.md5)) throw new Error('md5 inválido')
   const dir = join(
     getLibraryRoot(),
@@ -115,8 +115,9 @@ export async function encoreDownload(
   )
   try {
     await fs.access(dir)
+    await writeEncoreMarker(dir, chart.md5)
     onProgress({ md5: chart.md5, received: 1, total: 1, done: true })
-    return // já baixada
+    return relative(getLibraryRoot(), dir) // já baixada
   } catch {
     /* segue */
   }
@@ -142,5 +143,16 @@ export async function encoreDownload(
     await fs.rm(dir, { recursive: true, force: true })
     throw e
   }
+  await writeEncoreMarker(dir, chart.md5)
   onProgress({ md5: chart.md5, received, total, done: true })
+  return relative(getLibraryRoot(), dir)
+}
+
+/** Guarda o md5 do Encore na pasta, para reconhecer a música como já baixada. */
+async function writeEncoreMarker(dir: string, md5: string): Promise<void> {
+  try {
+    await fs.writeFile(join(dir, ENCORE_MARKER), JSON.stringify({ md5 }))
+  } catch {
+    /* sem marcador, ainda dá para reconhecer por artista/música/charter */
+  }
 }

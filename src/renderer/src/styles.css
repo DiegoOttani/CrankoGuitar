@@ -583,6 +583,14 @@ select.search.small {
   color: var(--accent);
   background: transparent;
 }
+.btn.in-library {
+  border-color: var(--good);
+  color: var(--good);
+}
+.btn.in-library:hover:not(:disabled) {
+  border-color: var(--good);
+  background: rgba(47, 224, 90, 0.12);
+}
 a.encore-artist {
   color: var(--accent);
   text-decoration: none;

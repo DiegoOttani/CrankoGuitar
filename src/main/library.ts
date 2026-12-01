@@ -8,6 +8,8 @@ import type { ImportResult, SongEntry } from '../shared/types'
 
 export const AUDIO_EXT = ['.mp3', '.ogg', '.opus', '.wav', '.flac', '.m4a', '.aac', '.webm']
 export const AUTOCHART_SUFFIX = '.cranko.json'
+/** Arquivo gravado nas pastas baixadas do Encore com o md5 do chart. */
+export const ENCORE_MARKER = 'cranko-encore.json'
 const CHART_FILES = ['notes.chart', 'notes.mid', 'notes.midi']
 const ART_FILES = ['album.png', 'album.jpg', 'album.jpeg']
 
@@ -122,6 +124,15 @@ async function makeCloneHeroEntry(dir: string, files: string[]): Promise<SongEnt
     .map((f) => join(dir, f))
   if (audioFiles.length === 0) return null
   const art = ART_FILES.map((a) => lower.get(a)).find(Boolean)
+  let encoreMd5: string | undefined
+  if (lower.has(ENCORE_MARKER)) {
+    try {
+      const m = JSON.parse(await fs.readFile(join(dir, lower.get(ENCORE_MARKER)!), 'utf8')) as { md5?: unknown }
+      if (typeof m.md5 === 'string') encoreMd5 = m.md5
+    } catch {
+      /* ignora */
+    }
+  }
   const fallback = splitArtistTitle(basename(dir))
   return {
     id: relative(libraryRoot, dir),
@@ -139,7 +150,8 @@ async function makeCloneHeroEntry(dir: string, files: string[]): Promise<SongEnt
     lengthMs: num(ini.song_length),
     delayMs: num(ini.delay),
     previewStartMs: num(ini.preview_start_time),
-    diffGuitar: num(ini.diff_guitar)
+    diffGuitar: num(ini.diff_guitar),
+    encoreMd5
   }
 }
 
