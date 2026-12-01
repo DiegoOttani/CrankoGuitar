@@ -10,11 +10,11 @@ export interface Windows {
   good: number
 }
 /** Janelas de acerto com assistência (segundos, para cada lado). */
-export const WINDOWS: Windows = { perfect: 0.035, great: 0.07, good: 0.11 }
-/** Sem assistência: só Perfeito/Ótimo; fora de ±70 ms é erro. */
-export const STRICT_WINDOWS: Windows = { perfect: 0.035, great: 0.07, good: 0.07 }
-/** Sem assistência, apertar a pista certa até este tempo antes da janela conta como erro ("cedo"). */
-export const EARLY_MISS = 0.18
+export const WINDOWS: Windows = { perfect: 0.045, great: 0.09, good: 0.14 }
+/** Sem assistência: só Perfeito/Ótimo; fora de ±100 ms é erro (próximo do Guitar Flash). */
+export const STRICT_WINDOWS: Windows = { perfect: 0.045, great: 0.1, good: 0.1 }
+/** Sem assistência, apertar a pista certa até este tempo antes da nota conta como erro ("cedo"). */
+export const EARLY_MISS = 0.16
 const POINTS: Record<Rating, number> = { perfect: 50, great: 40, good: 30 }
 const SUSTAIN_POINTS_PER_SEC = 60
 const STAR_DRAIN_PER_SEC = 1 / 28

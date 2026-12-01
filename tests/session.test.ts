@@ -100,18 +100,18 @@ describe('GameSession', () => {
   it('sem assistência: só Perfeito/Ótimo, e apertar cedo demais é erro', () => {
     let early = 0
     const s = new GameSession(track(), { onEarly: () => early++ }, false, 'ignore', false)
-    expect(s.press(0, 1 - 0.09)).toBeNull() // 90 ms cedo: erro
+    expect(s.press(0, 1 - 0.13)).toBeNull() // 130 ms cedo: erro
     expect(early).toBe(1)
     expect(s.stats.miss).toBe(1)
-    expect(s.press(1, 1.5 + 0.06)?.rating).toBe('great')
+    expect(s.press(1, 1.5 + 0.09)?.rating).toBe('great') // 90 ms: ainda vale
     expect(s.press(2, 2 - 0.4)).toBeNull() // muito longe: ignorado
     expect(s.stats.miss).toBe(1)
-    s.update(2 + 0.08) // 80 ms atrasado já passou
+    s.update(2 + 0.11) // 110 ms atrasado já passou
     expect(s.stats.miss).toBe(2)
   })
 
-  it('com assistência: 90 ms cedo ainda é Bom', () => {
+  it('com assistência: 120 ms cedo ainda é Bom', () => {
     const s = new GameSession(track(), {}, false, 'ignore', true)
-    expect(s.press(0, 1 - 0.09)?.rating).toBe('good')
+    expect(s.press(0, 1 - 0.12)?.rating).toBe('good')
   })
 })
