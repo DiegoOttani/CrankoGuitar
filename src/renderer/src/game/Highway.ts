@@ -54,6 +54,8 @@ export class Highway {
   private readonly noteLayer = new Container()
   private readonly fxLayer = new Container()
   private readonly fade: Sprite
+  private readonly fadeMask = new Graphics()
+  private readonly transparentBg: boolean
   private readonly backGlow: Sprite
   private readonly labels: Text[] = []
 
@@ -111,6 +113,7 @@ export class Highway {
     this.K = look?.k ?? 4.5
     this.hitFrac = look?.hitFrac ?? 0.86
     this.widthScale = look?.highwayScale ?? 1
+    this.transparentBg = look?.backdrop ?? false
     const style = look?.gemStyle ?? 'classic'
     const own = <T extends Texture>(t: T): T => {
       this.ownTextures.push(t)
@@ -131,6 +134,12 @@ export class Highway {
     this.backGlow.alpha = this.theme.glowAlpha
 
     this.root.addChild(this.bg, this.backGlow, this.body, this.beamLayer, this.dynamic, this.fade, this.fretLayer, this.noteLayer, this.fxLayer, this.bolt)
+    if (this.transparentBg) {
+      // com cenário atrás, o degradê do topo só pode escurecer a própria pista
+      this.root.addChild(this.fadeMask)
+      this.fade.mask = this.fadeMask
+      this.backGlow.alpha = this.theme.glowAlpha * 0.6
+    }
     this.bolt.blendMode = 'add'
     for (let i = 0; i < 5; i++) {
       const beam = new Sprite(this.beamTex)
@@ -207,7 +216,7 @@ export class Highway {
     const { w, h } = this
     this.bg.clear()
     const th = this.theme
-    this.bg.rect(0, 0, w, h).fill({ color: th.bg })
+    if (!this.transparentBg) this.bg.rect(0, 0, w, h).fill({ color: th.bg })
     this.backGlow.position.set(this.cx, this.hitY * 0.55)
     this.backGlow.width = this.width * 2.6
     this.backGlow.height = h * 1.5
@@ -248,6 +257,12 @@ export class Highway {
     this.body.moveTo(this.x(-0.5, 0), this.y(0)).lineTo(this.x(0.5, 0), this.y(0))
     this.body.stroke({ width: 3, color: th.hitLine, alpha: 0.35 })
 
+    this.fadeMask.clear()
+    if (this.transparentBg) {
+      this.fadeMask
+        .poly([this.x(-0.5, zTop) - 2, this.y(zTop) - 2, this.x(0.5, zTop) + 2, this.y(zTop) - 2, this.x(0.5, zBottom) + 2, this.y(zBottom), this.x(-0.5, zBottom) - 2, this.y(zBottom)])
+        .fill({ color: 0xffffff })
+    }
     // escurecimento no topo
     this.fade.x = 0
     this.fade.y = this.y(1) - 2

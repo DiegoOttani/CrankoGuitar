@@ -1,5 +1,6 @@
 // Temas visuais (pista + interface) e opções de aparência.
-import type { AppConfig, GemStyle, SustainStyle, ThemeId } from '../../../shared/types'
+import type { AppConfig, BackdropMode, GemStyle, SustainStyle, ThemeId, VisualizerStyle } from '../../../shared/types'
+import type { BackdropOptions } from './StageBackdrop'
 
 export interface Theme {
   name: string
@@ -75,6 +76,30 @@ export const SUSTAIN_STYLES: Record<SustainStyle, string> = {
   pulse: 'Pulsante'
 }
 
+export const BACKDROP_MODES: Record<BackdropMode, string> = {
+  mix: 'Capa + visualização',
+  visualizer: 'Só visualização',
+  art: 'Só a capa',
+  off: 'Desligado'
+}
+
+export const VISUALIZER_STYLES: Record<VisualizerStyle, string> = {
+  swirl: 'Redemoinho',
+  bars: 'Barras e ondas',
+  nebula: 'Nebulosa'
+}
+
+/** Opções do cenário do palco a partir da config. */
+export function backdropOptions(cfg: AppConfig): BackdropOptions {
+  const th = THEMES[cfg.theme] ?? THEMES.neon
+  return {
+    mode: cfg.backdrop ?? 'mix',
+    style: cfg.visualizerStyle ?? 'swirl',
+    brightness: cfg.backdropBrightness ?? 0.7,
+    fallbackColors: [th.rail, th.glow, hexToNum(th.css.accent), hexToNum(th.css.accent2)]
+  }
+}
+
 export const LANE_PALETTES: Record<string, [string, string, string, string, string]> = {
   Clássico: ['#2fe05a', '#ff3b3b', '#ffd630', '#3a8dff', '#ff8a1f'],
   Neon: ['#39ff88', '#ff2f6d', '#fff23a', '#2fd4ff', '#ff7a1f'],
@@ -100,6 +125,8 @@ export interface Look {
   hitFrac: number
   /** Largura da pista em relação ao padrão. */
   highwayScale: number
+  /** Há um cenário atrás da pista (fundo transparente). */
+  backdrop: boolean
 }
 
 /** Converte a altura dos botões 0..10 da config em fração da tela. */
@@ -122,7 +149,8 @@ export function lookFromConfig(cfg: AppConfig): Look {
     laneColors: laneCss.map(hexToNum),
     k: tiltToK(cfg.highwayTilt ?? 6),
     hitFrac: fretHeightToFrac(cfg.fretHeight ?? 0),
-    highwayScale: Math.max(0.5, Math.min(1.3, cfg.highwayScale ?? 1))
+    highwayScale: Math.max(0.5, Math.min(1.3, cfg.highwayScale ?? 1)),
+    backdrop: (cfg.backdrop ?? 'mix') !== 'off'
   }
 }
 

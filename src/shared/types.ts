@@ -54,6 +54,10 @@ export type ThemeId = 'neon' | 'classic' | 'ocean' | 'inferno' | 'matrix' | 'syn
 export type GemStyle = 'classic' | 'flat' | 'neon' | 'square' | 'diamond'
 export type SustainStyle = 'wave' | 'solid' | 'lightning' | 'neon' | 'pulse'
 export type WrongPressMode = 'ignore' | 'combo' | 'full'
+/** Cenário atrás da pista: capa + visualização, só uma delas, ou nada. */
+export type BackdropMode = 'mix' | 'visualizer' | 'art' | 'off'
+/** Estilo da visualização do cenário. */
+export type VisualizerStyle = 'swirl' | 'bars' | 'nebula'
 
 export const DEFAULT_LANE_COLORS: [string, string, string, string, string] = ['#2fe05a', '#ff3b3b', '#ffd630', '#3a8dff', '#ff8a1f']
 
@@ -88,6 +92,11 @@ export interface AppConfig {
   gemStyle: GemStyle
   sustainStyle: SustainStyle
   laneColors: [string, string, string, string, string]
+  /** Cenário do palco (atrás da pista). */
+  backdrop: BackdropMode
+  visualizerStyle: VisualizerStyle
+  /** Brilho do cenário (0.2 a 1). */
+  backdropBrightness: number
 }
 
 export const DEFAULT_CONFIG: AppConfig = {
@@ -114,7 +123,10 @@ export const DEFAULT_CONFIG: AppConfig = {
   theme: 'neon',
   gemStyle: 'classic',
   sustainStyle: 'wave',
-  laneColors: [...DEFAULT_LANE_COLORS]
+  laneColors: [...DEFAULT_LANE_COLORS],
+  backdrop: 'mix',
+  visualizerStyle: 'swirl',
+  backdropBrightness: 0.7
 }
 
 export interface ScoreRecord {
@@ -193,6 +205,11 @@ export function countEncoreFilters(f: EncoreFilters): number {
   ].filter(Boolean).length
 }
 
+export interface EmbeddedArt {
+  mime: string
+  data: Uint8Array
+}
+
 export interface EncoreSearchResult {
   found: number
   page: number
@@ -233,6 +250,8 @@ export interface CrankoApi {
   encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string; songId?: string }>
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
   fileUrl(path: string): string
+  /** Capa embutida no arquivo de áudio (ID3, FLAC, MP4), se houver. */
+  embeddedArt(path: string): Promise<EmbeddedArt | null>
   toggleFullscreen(): Promise<void>
   /** Zoom da página inteira (1 = 100%). */
   setZoom(factor: number): void

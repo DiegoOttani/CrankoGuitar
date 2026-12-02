@@ -25,6 +25,7 @@ const api: CrankoApi = {
     }
   },
   fileUrl: (p) => 'cranko-file://local/' + encodeURIComponent(p),
+  embeddedArt: (p) => ipcRenderer.invoke('art:embedded', p),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, f))),
   quit: () => ipcRenderer.send('app:quit')

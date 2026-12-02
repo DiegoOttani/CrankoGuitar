@@ -5,7 +5,9 @@ import type { BeatLine, Note, Track } from '../chart/model'
 import { keyLabel } from '../core/input'
 import { GameSession } from '../core/session'
 import { Highway } from '../game/Highway'
-import { lookFromConfig } from '../game/themes'
+import { StageBackdrop } from '../game/StageBackdrop'
+import { AudioLevels, syntheticSource } from '../game/audioLevels'
+import { backdropOptions, lookFromConfig } from '../game/themes'
 
 const LOOP = 16 // segundos de demonstração antes de recomeçar
 const BPM = 120
@@ -27,10 +29,40 @@ function demoTrack(): { track: Track; beats: BeatLine[] } {
   return { track: { notes, starPhrases: [{ start: 9.4, end: 12 }] }, beats }
 }
 
+/** Capa de exemplo para a prévia do cenário (pôr do sol com montanhas). */
+function demoArt(): HTMLCanvasElement {
+  const c = document.createElement('canvas')
+  c.width = c.height = 256
+  const g = c.getContext('2d')!
+  const sky = g.createLinearGradient(0, 0, 0, 256)
+  sky.addColorStop(0, '#2a0f5c')
+  sky.addColorStop(0.55, '#ff3f8e')
+  sky.addColorStop(1, '#ffb347')
+  g.fillStyle = sky
+  g.fillRect(0, 0, 256, 256)
+  g.fillStyle = '#ffe066'
+  g.beginPath()
+  g.arc(128, 150, 50, 0, Math.PI * 2)
+  g.fill()
+  g.fillStyle = '#16063a'
+  g.beginPath()
+  g.moveTo(0, 256)
+  g.lineTo(0, 190)
+  g.lineTo(70, 130)
+  g.lineTo(120, 185)
+  g.lineTo(180, 120)
+  g.lineTo(256, 200)
+  g.lineTo(256, 256)
+  g.fill()
+  return c
+}
+
 export class HighwayPreview {
   readonly el: HTMLDivElement
   private app: Application | null = null
   private highway: Highway | null = null
+  private backdrop: StageBackdrop | null = null
+  private readonly art = demoArt()
   private session: GameSession | null = null
   private readonly demo = demoTrack()
   private t0 = performance.now()
@@ -89,6 +121,17 @@ export class HighwayPreview {
       app.stage.removeChild(this.highway.root)
       this.highway.destroy()
     }
+    if (this.backdrop) {
+      app.stage.removeChild(this.backdrop.root)
+      this.backdrop.destroy()
+      this.backdrop = null
+    }
+    const bopts = backdropOptions(this.cfg)
+    if (bopts.mode !== 'off') {
+      this.backdrop = new StageBackdrop(app, new AudioLevels(syntheticSource(BPM)), bopts)
+      this.backdrop.setArt(this.art)
+      app.stage.addChild(this.backdrop.root)
+    }
     this.highway = new Highway(app, this.cfg.keys.lanes.map(keyLabel), lookFromConfig(this.cfg))
     this.highway.lookahead = 3.2 - Math.max(1, Math.min(10, this.cfg.noteSpeed)) * 0.25
     this.highway.layout(app.screen.width, app.screen.height)
@@ -123,6 +166,7 @@ export class HighwayPreview {
     }
     s.update(t)
     if (t > 9.4 && t < 9.5 && !s.starActive) s.activateStar()
+    this.backdrop?.update(Math.min(0.1, dt), s.starActive)
     const holding = [0, 1, 2, 3, 4].map((l) => s.isHolding(l))
     const held = holding.map((h, l) => !!h || t - this.pressedAt[l] < 0.09)
     this.highway.render({
@@ -143,6 +187,7 @@ export class HighwayPreview {
     if (this.app) {
       this.app.ticker.remove(this.tick)
       this.highway?.destroy()
+      this.backdrop?.destroy()
       this.app.destroy(true, { children: true })
       this.app = null
     }

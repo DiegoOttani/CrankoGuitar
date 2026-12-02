@@ -7,7 +7,10 @@ import type { AudioEngine } from '../core/audioEngine'
 import { KeyboardInput, keyLabel } from '../core/input'
 import { GameSession, starsFor, type Rating, type SessionStats } from '../core/session'
 import { Highway } from './Highway'
-import { lookFromConfig } from './themes'
+import { StageBackdrop } from './StageBackdrop'
+import { loadSongArt } from './artLoader'
+import { AudioLevels, analyserSource } from './audioLevels'
+import { backdropOptions, lookFromConfig } from './themes'
 import type { LoadedSong } from './songLoader'
 
 export interface GameResult {
@@ -37,6 +40,8 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls: string, parent?:
 export class GameScene {
   private session!: GameSession
   private readonly highway: Highway
+  private readonly backdrop: StageBackdrop | null = null
+  private destroyed = false
   private readonly input: KeyboardInput
   private readonly track: Track
   private readonly endTime: number
@@ -92,6 +97,15 @@ export class GameScene {
     this.highway.lookahead = 3.2 - Math.max(1, Math.min(10, config.noteSpeed)) * 0.25
     const first = this.track.notes[0]?.time ?? 0
     this.startTime = Math.min(-1, first - this.highway.lookahead - 0.3)
+    const bopts = backdropOptions(config)
+    if (bopts.mode !== 'off') {
+      const backdrop = new StageBackdrop(app, new AudioLevels(analyserSource(engine.analyser)), bopts)
+      this.backdrop = backdrop
+      app.stage.addChild(backdrop.root)
+      void loadSongArt(song.entry).then((img) => {
+        if (!this.destroyed) backdrop.setArt(img)
+      })
+    }
     app.stage.addChild(this.highway.root)
 
     this.input = new KeyboardInput(config.keys, {
@@ -154,6 +168,7 @@ export class GameScene {
           // trovão: frase de notas estrela completa enche o especial
           this.engine.playThunder()
           this.highway.thunder()
+          this.backdrop?.flash()
           this.energyFill.parentElement!.classList.remove('charge')
           void this.energyFill.offsetWidth
           this.energyFill.parentElement!.classList.add('charge')
@@ -193,6 +208,7 @@ export class GameScene {
     const w = this.app.screen.width
     const h = this.app.screen.height
     this.highway.layout(w, h)
+    this.backdrop?.layout(w, h)
     const { left, right, hitY } = this.highway.edges
     this.leftPanel.style.right = `${w - left + 24}px`
     this.rightPanel.style.left = `${right + 24}px`
@@ -215,6 +231,7 @@ export class GameScene {
     if (this.paused || this.finished) return
     const t = this.engine.songTime()
     this.session.update(t)
+    this.backdrop?.update(Math.min(0.1, dt), this.session.starActive)
     this.highway.render({
       time: t,
       notes: this.session.notes,
@@ -394,6 +411,7 @@ export class GameScene {
   }
 
   destroy(): void {
+    this.destroyed = true
     this.finished = true
     clearTimeout(this.judgeTimer)
     this.input.detach()
@@ -404,6 +422,10 @@ export class GameScene {
     this.engine.stop()
     this.app.stage.removeChild(this.highway.root)
     this.highway.destroy()
+    if (this.backdrop) {
+      this.app.stage.removeChild(this.backdrop.root)
+      this.backdrop.destroy()
+    }
     this.hud.remove()
     void this.hudRoot
   }

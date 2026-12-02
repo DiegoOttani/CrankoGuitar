@@ -1,6 +1,6 @@
-import { DEFAULT_CONFIG, type AppConfig, type GemStyle, type SustainStyle, type ThemeId, type WrongPressMode } from '../../../shared/types'
+import { DEFAULT_CONFIG, type AppConfig, type BackdropMode, type GemStyle, type SustainStyle, type ThemeId, type VisualizerStyle, type WrongPressMode } from '../../../shared/types'
 import { keyLabel } from '../core/input'
-import { GEM_STYLES, LANE_PALETTES, SUSTAIN_STYLES, THEMES } from '../game/themes'
+import { BACKDROP_MODES, GEM_STYLES, LANE_PALETTES, SUSTAIN_STYLES, THEMES, VISUALIZER_STYLES } from '../game/themes'
 import { app, type Screen } from './app'
 import { h, toast } from './dom'
 import { HighwayPreview } from './preview'
@@ -209,7 +209,13 @@ export function settingsScreen(): Screen {
               )
             ),
             h('div', { class: 'opt-title' }, 'Linha ao segurar (sustain)'),
-            choices(SUSTAIN_STYLES, () => cfg.sustainStyle, (v: SustainStyle) => (cfg.sustainStyle = v))
+            choices(SUSTAIN_STYLES, () => cfg.sustainStyle, (v: SustainStyle) => (cfg.sustainStyle = v)),
+            h('div', { class: 'opt-title' }, 'Cenário do palco'),
+            choices(BACKDROP_MODES, () => cfg.backdrop, (v: BackdropMode) => (cfg.backdrop = v)),
+            h('p', { class: 'dim small' }, 'A capa da música (do chart ou embutida no MP3/FLAC/M4A) atrás da pista, misturada com uma visualização que reage ao som.'),
+            h('div', { class: 'opt-title' }, 'Estilo da visualização'),
+            choices(VISUALIZER_STYLES, () => cfg.visualizerStyle, (v: VisualizerStyle) => (cfg.visualizerStyle = v)),
+            slider('Brilho do cenário', 0.2, 1, 0.05, () => cfg.backdropBrightness, (v) => (cfg.backdropBrightness = v), (v) => `${Math.round(v * 100)}%`, true)
           ),
           h('div', { class: 'look-preview' }, preview.el, h('p', { class: 'dim small' }, 'Prévia ao vivo'))
         )

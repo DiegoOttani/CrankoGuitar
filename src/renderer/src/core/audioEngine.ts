@@ -13,6 +13,8 @@ export class AudioEngine {
   readonly ctx: AudioContext
   private readonly musicGain: GainNode
   private readonly sfxGain: GainNode
+  /** Analisador da música (antes do volume): alimenta a visualização do palco. */
+  readonly analyser: AnalyserNode
   private stems: { stem: Stem; gain: GainNode }[] = []
   private sources: AudioBufferSourceNode[] = []
   private startCtx = 0
@@ -28,6 +30,9 @@ export class AudioEngine {
     this.sfxGain = this.ctx.createGain()
     this.musicGain.connect(this.ctx.destination)
     this.sfxGain.connect(this.ctx.destination)
+    this.analyser = this.ctx.createAnalyser()
+    this.analyser.fftSize = 2048
+    this.analyser.smoothingTimeConstant = 0.6
     this.missBuffer = this.makeMissBuffer()
   }
 
@@ -47,6 +52,7 @@ export class AudioEngine {
     this.stems = stems.map((stem) => {
       const gain = this.ctx.createGain()
       gain.connect(this.musicGain)
+      gain.connect(this.analyser)
       return { stem, gain }
     })
   }

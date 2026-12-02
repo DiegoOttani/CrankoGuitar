@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import type { AppConfig, EncoreChart, EncoreFilters, ScoreRecord } from '../shared/types'
+import { readEmbeddedArt } from './coverArt'
 import { encoreDownload, encoreSearch } from './encore'
 import {
   AUDIO_EXT,
@@ -87,6 +88,13 @@ function registerIpc(): void {
   ipcMain.handle('encore:search', (_e, q: string, page: number, filters?: EncoreFilters) =>
     encoreSearch(q, page, filters)
   )
+  ipcMain.handle('art:embedded', async (_e, p: string) => {
+    try {
+      return readEmbeddedArt(await fs.readFile(assertInLibrary(p)))
+    } catch {
+      return null
+    }
+  })
   ipcMain.handle('encore:download', async (e, chart: EncoreChart) => {
     try {
       const songId = await encoreDownload(chart, (p) => e.sender.send('encore:progress', p))
