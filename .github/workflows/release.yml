@@ -27,8 +27,8 @@ jobs:
           npm run typecheck
           npm test
 
-      - name: Gerar executável portátil
-        run: npx electron-vite build && npx electron-builder --win portable --publish never
+      - name: Gerar instalador e executável portátil
+        run: npx electron-vite build && npx electron-builder --win nsis portable --publish never
 
       - name: Publicar release
         uses: softprops/action-gh-release@v2
@@ -37,6 +37,10 @@ jobs:
           files: release/*.exe
           generate_release_notes: true
           body: |
-            Baixe o arquivo `.exe` abaixo e execute — não precisa instalar.
+            **Recomendado:** baixe `CrankoGuitar-*-instalador.exe`, execute uma vez e pronto — o jogo fica no Menu Iniciar e na Área de Trabalho, e abre direto a partir de lá.
+
+            **Alternativa:** `CrankoGuitar-*-portable.exe` roda sem instalar (pode ser bloqueado por alguns antivírus, como o Norton).
+
+            Músicas e configurações ficam na sua pasta de usuário, então dá para trocar entre as duas versões sem perder nada.
 
             O Windows pode exibir um aviso do SmartScreen por o executável não ser assinado: clique em **Mais informações → Executar assim mesmo**.

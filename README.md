@@ -8,7 +8,7 @@ Jogo de ritmo de guitarra 2D para desktop (estilo Guitar Hero / Guitar Flash), f
 npm install
 npm run dev        # modo desenvolvimento (hot reload)
 npm test           # testes (parsers, julgamento, gerador automático)
-npm run dist       # gera release/CrankoGuitar 0.1.0.exe (portátil)
+npm run dist       # gera o instalador e o .exe portátil em release/
 ```
 
 ## Músicas

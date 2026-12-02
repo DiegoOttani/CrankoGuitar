@@ -11,7 +11,7 @@
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run",
-    "dist": "electron-vite build && electron-builder --win portable"
+    "dist": "electron-vite build && electron-builder --win nsis portable"
   },
   "build": {
     "appId": "com.cranko.guitar",
@@ -20,11 +20,27 @@
       "out/**/*"
     ],
     "win": {
-      "target": "portable",
-      "artifactName": "${productName}-${version}-portable.${ext}"
+      "target": [
+        "nsis",
+        "portable"
+      ]
     },
     "directories": {
       "output": "release"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "CrankoGuitar",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "${productName}-${version}-instalador.${ext}"
+    },
+    "portable": {
+      "artifactName": "${productName}-${version}-portable.${ext}"
     }
   },
   "dependencies": {
