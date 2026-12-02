@@ -1,6 +1,6 @@
 {
   "name": "cranko-guitar",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "CrankoGuitar - jogo de ritmo de guitarra 2D",
   "main": "./out/main/index.js",
   "author": "Diego",
