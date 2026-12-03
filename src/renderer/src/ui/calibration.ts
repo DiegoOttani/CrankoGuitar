@@ -1,6 +1,7 @@
 // Calibração de atraso: o jogador aperta no ritmo de um metrônomo.
 // A mediana da diferença entre o toque e o clique (já considerando a latência
 // reportada pelo sistema) vira o atraso de áudio.
+import { padPoller } from '../core/gamepad'
 import { app, type Screen } from './app'
 import { h, toast } from './dom'
 
@@ -17,7 +18,7 @@ export function calibrationScreen(): Screen {
   const deltas: number[] = []
 
   const dot = h('div', { class: 'calib-dot' })
-  const result = h('div', { class: 'calib-result' }, 'Aperte ESPAÇO (ou qualquer tecla de pista) no ritmo dos cliques.')
+  const result = h('div', { class: 'calib-result' }, 'Aperte ESPAÇO (ou qualquer tecla de pista, ou um botão do controle) no ritmo dos cliques.')
   const list = h('div', { class: 'calib-list' })
   const startBtn = h('button', { class: 'btn primary big', onclick: () => void start() }, 'Começar') as HTMLButtonElement
   const applyBtn = h('button', { class: 'btn hidden', onclick: apply }, 'Aplicar') as HTMLButtonElement
@@ -99,15 +100,8 @@ export function calibrationScreen(): Screen {
   }
 
   const lanes = () => app.config.keys.lanes
-  const onKey = (e: KeyboardEvent) => {
-    if (e.code === 'Escape') {
-      back()
-      return
-    }
-    if (!running || e.repeat) return
-    if (e.code !== 'Space' && !lanes().includes(e.code)) return
-    e.preventDefault()
-    const t = engine.ctxTimeAt(e.timeStamp) - startCtx
+  function tap(timeStamp: number) {
+    const t = engine.ctxTimeAt(timeStamp) - startCtx
     const idx = Math.round(t / beat)
     if (idx < WARMUP || idx >= TOTAL_BEATS) return
     const d = t - idx * beat
@@ -116,11 +110,26 @@ export function calibrationScreen(): Screen {
     const ms = Math.round(d * 1000)
     list.append(h('span', { class: ms > 0 ? 'late' : 'early' }, `${ms > 0 ? '+' : ''}${ms}`))
   }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.code === 'Escape') {
+      back()
+      return
+    }
+    if (!running || e.repeat || !e.isTrusted) return
+    if (e.code !== 'Space' && !lanes().includes(e.code)) return
+    e.preventDefault()
+    tap(e.timeStamp)
+  }
+  // controle: qualquer botão vale como toque (menos o B, que volta)
+  const offPad = padPoller.listen((b, down, ts) => {
+    if (running && down && b !== 1) tap(ts)
+  })
   window.addEventListener('keydown', onKey)
   return {
     el,
     dispose: () => {
       cancelAnimationFrame(raf)
+      offPad()
       window.removeEventListener('keydown', onKey)
     }
   }

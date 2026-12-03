@@ -21,12 +21,14 @@ Biblioteca: `Documentos/CrankoGuitar/Songs` (botão **Abrir pasta** na seleção
 
 ## Controles
 
-| Ação | Tecla padrão |
-| --- | --- |
-| Pistas (verde → laranja) | `A` `S` `J` `K` `L` |
-| Modo Especial | `Espaço` |
-| Pausar | `Esc` |
-| Tela cheia | `F11` |
+| Ação | Tecla padrão | Controle (padrão Guitar Hero) |
+| --- | --- | --- |
+| Pistas (verde → laranja) | `A` `S` `J` `K` `L` | `LT` `LB` `RB` `RT` `A` |
+| Modo Especial | `Espaço` | `Y` |
+| Pausar | `Esc` | `Start` |
+| Tela cheia | `F11` | |
+
+Controles de Xbox e compatíveis (8BitDo no modo X-input, por exemplo) funcionam direto; nos menus, direcional/analógico anda, `A` confirma e `B` volta. Há também uma predefinição para guitarras de Guitar Hero / Rock Band ligadas no PC.
 
 Tudo reconfigurável em **Configurações**. Se sentir que acerta "atrasado", use **Calibrar automaticamente**.
 

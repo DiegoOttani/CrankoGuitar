@@ -23,7 +23,7 @@ export function menuScreen(): Screen {
       h('div', { class: 'menu-frets' }, ...[0, 1, 2, 3, 4].map((i) => h('i', { class: `fret-dot l${i}` }))),
       h('nav', { class: 'menu-list' }, ...buttons)
     ),
-    h('div', { class: 'menu-footer' }, 'F11: tela cheia  ·  Esc: pausar durante a música')
+    h('div', { class: 'menu-footer' }, 'F11: tela cheia  ·  Esc ou Start (controle): pausar durante a música')
   )
 
   let idx = 0

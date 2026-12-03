@@ -1337,3 +1337,18 @@ a.encore-artist:hover {
     box-shadow: 0 0 0 rgba(127, 246, 255, 0);
   }
 }
+
+/* controle */
+.pad-status div {
+  margin: 2px 0;
+}
+.pad-status.ok {
+  color: #7dff8a;
+}
+.pad-status .warn {
+  color: #ffd630;
+}
+body.pad-nav :focus {
+  outline: 2px solid var(--star);
+  outline-offset: 2px;
+}

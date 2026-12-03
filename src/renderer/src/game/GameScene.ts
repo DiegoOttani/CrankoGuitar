@@ -4,7 +4,8 @@ import { DIFFICULTY_LABEL, type AppConfig, type Difficulty } from '../../../shar
 import { makePhrases } from '../autogen/analyze'
 import { trackEnd, type Track } from '../chart/model'
 import type { AudioEngine } from '../core/audioEngine'
-import { KeyboardInput, keyLabel } from '../core/input'
+import { GamepadInput, padLabel, padPoller } from '../core/gamepad'
+import { KeyboardInput, keyLabel, type InputHandlers } from '../core/input'
 import { GameSession, starsFor, type Rating, type SessionStats } from '../core/session'
 import { Highway } from './Highway'
 import { StageBackdrop } from './StageBackdrop'
@@ -43,6 +44,11 @@ export class GameScene {
   private readonly backdrop: StageBackdrop | null = null
   private destroyed = false
   private readonly input: KeyboardInput
+  private readonly padInput: GamepadInput
+  /** Pista apertada no teclado OU no controle. */
+  private readonly held = [false, false, false, false, false]
+  /** Mostrar os botões do controle (havia controle conectado ao começar). */
+  private readonly usePad: boolean
   private readonly track: Track
   private readonly endTime: number
   private readonly startTime: number
@@ -93,7 +99,9 @@ export class GameScene {
     this.track = base.starPhrases.length ? base : { ...base, starPhrases: makePhrases(base.notes) }
     const lastNote = trackEnd(this.track)
     this.endTime = Math.min(song.duration, lastNote + 4)
-    this.highway = new Highway(app, config.keys.lanes.map(keyLabel), lookFromConfig(config))
+    this.usePad = padPoller.connected().length > 0
+    const labels = this.usePad ? config.pad.lanes.map(padLabel) : config.keys.lanes.map(keyLabel)
+    this.highway = new Highway(app, labels, lookFromConfig(config))
     this.highway.lookahead = 3.2 - Math.max(1, Math.min(10, config.noteSpeed)) * 0.25
     const first = this.track.notes[0]?.time ?? 0
     this.startTime = Math.min(-1, first - this.highway.lookahead - 0.3)
@@ -108,11 +116,19 @@ export class GameScene {
     }
     app.stage.addChild(this.highway.root)
 
-    this.input = new KeyboardInput(config.keys, {
-      onLane: (lane, down, ts) => this.onLane(lane, down, ts),
+    const handlers: InputHandlers = {
+      // a pista conta como apertada se estiver apertada em qualquer um dos dois
+      onLane: (lane, _down, ts) => {
+        const down = this.input.held[lane] || this.padInput.held[lane]
+        if (down === this.held[lane]) return
+        this.held[lane] = down
+        this.onLane(lane, down, ts)
+      },
       onStar: () => this.session.activateStar(),
       onPause: () => (this.paused ? this.resume() : this.pause())
-    })
+    }
+    this.input = new KeyboardInput(config.keys, handlers)
+    this.padInput = new GamepadInput(config.pad, handlers)
 
     // HUD em HTML por cima do canvas
     this.hud = el('div', 'hud', hudRoot)
@@ -174,7 +190,7 @@ export class GameScene {
           this.energyFill.parentElement!.classList.add('charge')
           if (this.session.energy >= 0.5 && !this.session.starActive && !this.readyNotified) {
             this.readyNotified = true
-            this.showMessage(`ESPECIAL PRONTO! (${keyLabel(this.config.keys.starPower)})`, '#7ff6ff')
+            this.showMessage(`ESPECIAL PRONTO! (${this.usePad ? padLabel(this.config.pad.starPower) : keyLabel(this.config.keys.starPower)})`, '#7ff6ff')
           } else if (!this.session.starActive) this.showMessage('+ ESPECIAL', '#7ff6ff')
         },
         onEarly: () => this.showJudgeText('CEDO!', '#ff6b6b'),
@@ -197,6 +213,7 @@ export class GameScene {
     this.engine.setStems(this.song.stems)
     this.layout()
     this.input.attach()
+    this.padInput.attach()
     window.addEventListener('resize', this.onResize)
     window.addEventListener('blur', this.onBlur)
     this.app.ticker.add(this.tick)
@@ -236,7 +253,7 @@ export class GameScene {
       time: t,
       notes: this.session.notes,
       beats: this.song.chart.beats,
-      held: this.input.held,
+      held: this.held,
       holding: [0, 1, 2, 3, 4].map((l) => this.session.isHolding(l)),
       starActive: this.session.starActive,
       energy: this.session.energy,
@@ -326,6 +343,11 @@ export class GameScene {
     ;(box.querySelector('button') as HTMLButtonElement | null)?.focus()
   }
 
+  /** Menu de pausa / falha aberto (o controle navega nele). */
+  get overlayOpen(): HTMLElement | null {
+    return this.overlay.classList.contains('hidden') ? null : this.overlay
+  }
+
   private hideOverlay(): void {
     this.overlay.classList.add('hidden')
   }
@@ -334,6 +356,7 @@ export class GameScene {
     if (this.paused || this.finished) return
     this.paused = true
     this.input.releaseAll()
+    this.padInput.releaseAll()
     void this.engine.pause()
     this.showOverlay('PAUSADO', [
       ['Continuar', () => this.resume()],
@@ -415,6 +438,7 @@ export class GameScene {
     this.finished = true
     clearTimeout(this.judgeTimer)
     this.input.detach()
+    this.padInput.detach()
     window.removeEventListener('resize', this.onResize)
     window.removeEventListener('blur', this.onBlur)
     this.app.ticker.remove(this.tick)

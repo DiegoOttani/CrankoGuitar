@@ -6,6 +6,7 @@ import { GameScene, type GameResult } from '../game/GameScene'
 import { loadSong, type LoadedSong } from '../game/songLoader'
 import { applyThemeCss } from '../game/themes'
 import { h, toast } from './dom'
+import { startPadNav } from './padNav'
 
 export interface Screen {
   el: HTMLElement
@@ -65,6 +66,11 @@ class CrankoApp {
       }
     })
 
+    // controle nos menus (e no menu de pausa); durante a música ele é lido pelo GameScene
+    startPadNav(
+      () => !document.querySelector('.loading') && (!this.scene || !!this.scene.overlayOpen),
+      () => this.scene?.overlayOpen ?? this.uiRoot
+    )
   }
 
   show(screen: Screen): void {

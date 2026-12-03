@@ -25,7 +25,8 @@ export async function getConfig(): Promise<AppConfig> {
   return {
     ...DEFAULT_CONFIG,
     ...saved,
-    keys: { ...DEFAULT_CONFIG.keys, ...(saved.keys ?? {}) }
+    keys: { ...DEFAULT_CONFIG.keys, ...(saved.keys ?? {}) },
+    pad: { ...DEFAULT_CONFIG.pad, ...(saved.pad ?? {}) }
   }
 }
 

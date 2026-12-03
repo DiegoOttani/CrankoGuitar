@@ -1,4 +1,5 @@
-import { DEFAULT_CONFIG, type AppConfig, type BackdropMode, type GemStyle, type SustainStyle, type ThemeId, type VisualizerStyle, type WrongPressMode } from '../../../shared/types'
+import { DEFAULT_CONFIG, PAD_GH_LAYOUT, PAD_GUITAR_LAYOUT, type AppConfig, type BackdropMode, type GemStyle, type SustainStyle, type ThemeId, type VisualizerStyle, type WrongPressMode } from '../../../shared/types'
+import { padLabel, padPoller } from '../core/gamepad'
 import { keyLabel } from '../core/input'
 import { BACKDROP_MODES, GEM_STYLES, LANE_PALETTES, SUSTAIN_STYLES, THEMES, VISUALIZER_STYLES } from '../game/themes'
 import { app, type Screen } from './app'
@@ -48,6 +49,60 @@ export function settingsScreen(): Screen {
     }
     return b
   }
+
+  // troca de botão do controle: o próximo botão apertado no controle vira o novo
+  let padCapture: { el: HTMLButtonElement; label: string; release: () => void } | null = null
+  const cancelPadCapture = () => {
+    if (!padCapture) return
+    padCapture.release()
+    padCapture.el.classList.remove('capturing')
+    padCapture.el.textContent = padCapture.label
+    padCapture = null
+  }
+  function padButton(get: () => number, set: (b: number) => void, color?: string) {
+    const b = h('button', { class: 'keybind', style: color ? `--c:${color}` : '' }, padLabel(get())) as HTMLButtonElement
+    b.onclick = () => {
+      cancelPadCapture()
+      const release = padPoller.grab((btn, down) => {
+        if (!down) return
+        set(btn)
+        save()
+        padCapture!.label = padLabel(btn)
+        cancelPadCapture()
+      })
+      padCapture = { el: b, label: padLabel(get()), release }
+      b.classList.add('capturing')
+      b.textContent = '…'
+      if (!padPoller.connected().length) toast('Aperte um botão no controle (nenhum controle detectado ainda)')
+    }
+    return b
+  }
+
+  const padStatus = h('p', { class: 'small pad-status' })
+  const renderPadStatus = () => {
+    const pads = padPoller.connected()
+    padStatus.innerHTML = ''
+    if (!pads.length) {
+      padStatus.className = 'small pad-status dim'
+      padStatus.textContent = 'Nenhum controle detectado. Ligue o controle e aperte qualquer botão dele.'
+      return
+    }
+    padStatus.className = 'small pad-status ok'
+    for (const p of pads) {
+      const name = p.id.replace(/\s*\(.*?\)\s*/g, ' ').trim() || 'Controle'
+      padStatus.append(h('div', {}, `🎮 ${name}`))
+      if (p.mapping !== 'standard')
+        padStatus.append(
+          h(
+            'div',
+            { class: 'warn' },
+            'Este controle está num modo sem mapeamento padrão (DirectInput): os botões podem ficar trocados. Em controles 8BitDo, use o modo X-input (Xbox), ou troque os botões abaixo.'
+          )
+        )
+    }
+  }
+  renderPadStatus()
+  const offPadChange = padPoller.onChange(renderPadStatus)
 
   function slider(label: string, min: number, max: number, step: number, get: () => number, set: (v: number) => void, fmt: (v: number) => string, live = false) {
     const out = h('span', { class: 'val' }, fmt(get()))
@@ -268,6 +323,51 @@ export function settingsScreen(): Screen {
       h(
         'section',
         {},
+        h('h3', {}, 'Controle'),
+        padStatus,
+        h('p', { class: 'dim small' }, 'Clique em um botão e aperte o novo botão no controle. Os nomes seguem o controle de Xbox (A = botão de baixo, B = direita, X = esquerda, Y = cima).'),
+        h(
+          'div',
+          { class: 'lanes-keys' },
+          ...cfg.pad.lanes.map((_, i) => padButton(() => cfg.pad.lanes[i], (b) => (cfg.pad.lanes[i] = b), cfg.laneColors[i]))
+        ),
+        h(
+          'div',
+          { class: 'row' },
+          h('span', { class: 'name' }, 'Modo Especial'),
+          padButton(() => cfg.pad.starPower, (b) => (cfg.pad.starPower = b)),
+          h('span', { class: 'name' }, 'Pausar'),
+          padButton(() => cfg.pad.pause, (b) => (cfg.pad.pause = b))
+        ),
+        h(
+          'div',
+          { class: 'row presets' },
+          h('span', { class: 'dim small' }, 'Predefinições:'),
+          ...(
+            [
+              ['Guitar Hero no controle (LT LB RB RT A)', PAD_GH_LAYOUT],
+              ['Guitarra de Guitar Hero / Rock Band', PAD_GUITAR_LAYOUT]
+            ] as const
+          ).map(([name, layout]) =>
+            h(
+              'button',
+              {
+                class: 'btn ghost small',
+                onclick: () => {
+                  cfg.pad = structuredClone(layout) as AppConfig['pad']
+                  save()
+                  app.show(settingsScreenAfterSave())
+                }
+              },
+              name
+            )
+          )
+        ),
+        h('p', { class: 'dim small' }, 'Nos menus: direcional ou analógico para andar, A para confirmar, B para voltar.')
+      ),
+      h(
+        'section',
+        {},
         h('h3', {}, 'Jogo'),
         slider('Velocidade das notas', 1, 10, 0.5, () => cfg.noteSpeed, (v) => (cfg.noteSpeed = v), (v) => v.toFixed(1), true),
         h('label', { class: 'setting wide' }, h('span', { class: 'name' }, 'Tecla errada / cedo'), wrongSelect),
@@ -331,6 +431,12 @@ export function settingsScreen(): Screen {
   }
 
   const onKey = (e: KeyboardEvent) => {
+    if (padCapture && e.code === 'Escape') {
+      e.preventDefault()
+      e.stopPropagation()
+      cancelPadCapture()
+      return
+    }
     if (capturing) {
       e.preventDefault()
       e.stopPropagation()
@@ -347,6 +453,8 @@ export function settingsScreen(): Screen {
     el,
     dispose: () => {
       window.removeEventListener('keydown', onKey, true)
+      cancelPadCapture()
+      offPadChange()
       preview.dispose()
     }
   }

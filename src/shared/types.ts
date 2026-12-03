@@ -50,6 +50,18 @@ export interface KeyConfig {
   pause: string
 }
 
+/** Botões do controle (índices do "standard mapping", posições de um controle de Xbox). */
+export interface PadConfig {
+  lanes: [number, number, number, number, number]
+  starPower: number
+  pause: number
+}
+
+/** Igual ao Guitar Hero jogado no controle: LT, LB, RB, RT e A; Y = especial; Start = pausa. */
+export const PAD_GH_LAYOUT: PadConfig = { lanes: [6, 4, 5, 7, 0], starPower: 3, pause: 9 }
+/** Guitarra de Guitar Hero/Rock Band ligada no PC (verde A, vermelho B, amarelo Y, azul X, laranja LB). */
+export const PAD_GUITAR_LAYOUT: PadConfig = { lanes: [0, 1, 3, 2, 4], starPower: 8, pause: 9 }
+
 export type ThemeId = 'neon' | 'classic' | 'ocean' | 'inferno' | 'matrix' | 'synthwave'
 export type GemStyle = 'classic' | 'flat' | 'neon' | 'square' | 'diamond'
 export type SustainStyle = 'wave' | 'solid' | 'lightning' | 'neon' | 'pulse'
@@ -63,6 +75,7 @@ export const DEFAULT_LANE_COLORS: [string, string, string, string, string] = ['#
 
 export interface AppConfig {
   keys: KeyConfig
+  pad: PadConfig
   /** Multiplicador de velocidade da pista (1 a 10). */
   noteSpeed: number
   musicVolume: number
@@ -105,6 +118,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     starPower: 'Space',
     pause: 'Escape'
   },
+  pad: { ...PAD_GH_LAYOUT, lanes: [...PAD_GH_LAYOUT.lanes] },
   noteSpeed: 5,
   musicVolume: 0.9,
   sfxVolume: 0.5,
