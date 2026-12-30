@@ -1,8 +1,16 @@
 import { DIFFICULTIES, DIFFICULTY_LABEL, type Difficulty, type SongEntry } from '../../../shared/types'
+import { artistKey, groupByBand, type BandGroup } from '../../../shared/grouping'
 import type { Chart } from '../chart/model'
 import { availableDifficulties, peekChart } from '../game/songLoader'
 import { app, type Screen } from './app'
 import { formatTime, h, starsHtml, toast } from './dom'
+import { groupBlock, type GroupBlock } from './group'
+
+/** Bandas abertas na lista; continua valendo ao voltar de uma música. */
+const openBands = new Set<string>()
+
+/** Onde está o cursor do teclado/controle: no cabeçalho de uma banda ou numa música. */
+type Cursor = { band: string; song?: SongEntry }
 
 function normalize(s: string): string {
   return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -10,7 +18,13 @@ function normalize(s: string): string {
 
 export function songSelectScreen(): Screen {
   let songs: SongEntry[] = app.songs ?? []
-  let filtered: SongEntry[] = []
+  let bands: BandGroup[] = []
+  const blocks = new Map<string, GroupBlock>()
+  /** Buscando, tudo vem aberto; aqui ficam as bandas fechadas à mão durante a busca. */
+  const closedInSearch = new Set<string>()
+  let searching = false
+  /** Banda com o cursor; null = o cursor está na música selecionada. */
+  let cursorBand: string | null = null
   let selected: SongEntry | null = null
   let chart: Chart | null = null
   let diffs: Difficulty[] = []
@@ -72,13 +86,19 @@ export function songSelectScreen(): Screen {
     return best
   }
 
+  const isOpen = (key: string) => (searching ? !closedInSearch.has(key) : openBands.has(key))
+
   function applyFilter() {
     const q = normalize(search.value.trim())
-    filtered = q
+    searching = q !== ''
+    const filtered = q
       ? songs.filter((s) => normalize(`${s.name} ${s.artist} ${s.album} ${s.charter}`).includes(q))
       : songs
-    count.textContent = `${filtered.length} música(s)`
+    bands = groupByBand(filtered)
+    const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
+    count.textContent = `${plural(bands.length, 'banda', 'bandas')} · ${plural(filtered.length, 'música', 'músicas')}`
     list.innerHTML = ''
+    blocks.clear()
     if (songs.length === 0) {
       list.append(
         h(
@@ -88,24 +108,96 @@ export function songSelectScreen(): Screen {
           h('p', {}, 'Importe MP3s (as notas são geradas automaticamente), arraste arquivos aqui, ou baixe charts prontos no Encore.')
         )
       )
+    } else if (!filtered.length) list.append(h('div', { class: 'empty' }, 'Nenhuma música encontrada.'))
+
+    // buscando, a primeira já fica escolhida; senão, só a que estava antes
+    const wanted = selected?.id ?? app.selectedSongId
+    const keep = filtered.find((s) => s.id === wanted) ?? (searching ? bands[0]?.songs[0] : undefined)
+    // chegou de outra tela com uma música escolhida: abre a banda dela
+    if (keep && !selected && !searching) openBands.add(artistKey(keep.artist))
+
+    for (const b of bands) {
+      const stars = b.songs.reduce((n, s) => n + recordFor(s), 0)
+      const block = groupBlock({
+        covers: b.covers.map((c) => window.cranko.fileUrl(c)),
+        name: b.name,
+        sub: [plural(b.songs.length, 'música', 'músicas'), b.albums > 1 ? `${b.albums} álbuns` : ''].filter(Boolean).join(' · '),
+        side: h('span', { class: 'group-stars', title: 'Estrelas conquistadas' }, stars ? `★ ${stars}/${b.songs.length * 5}` : ''),
+        rows: () => b.songs.map(songRow),
+        onToggle: () => {
+          cursorBand = b.key
+          toggleBand(b.key)
+        }
+      })
+      block.setOpen(isOpen(b.key))
+      blocks.set(b.key, block)
+      list.append(block.el)
     }
-    for (const s of filtered) {
-      const stars = recordFor(s)
-      const row = h(
-        'div',
-        { class: 'song-row', 'data-id': s.id, onclick: () => select(s), ondblclick: () => select(s).then(play) },
-        h('div', { class: 'song-row-main' }, h('b', {}, s.name), h('span', {}, s.artist)),
-        h('span', { class: `badge ${s.source}` }, s.source === 'audio' ? 'AUTO' : 'CHART'),
-        h('span', { class: 'row-stars', html: stars ? starsHtml(stars) : '' })
-      )
-      list.append(row)
-    }
-    const keep = filtered.find((s) => s.id === (selected?.id ?? app.selectedSongId)) ?? filtered[0]
+    cursorBand = null
     if (keep) void select(keep)
-    else renderDetail()
+    else {
+      if (selected) stopPreview()
+      selected = null
+      peekToken++
+      renderDetail()
+    }
+  }
+
+  function songRow(s: SongEntry): HTMLElement {
+    const stars = recordFor(s)
+    return h(
+      'div',
+      {
+        class: `song-row ${s.id === selected?.id ? 'active' : ''}`,
+        'data-id': s.id,
+        onclick: () => void select(s),
+        ondblclick: () => void select(s).then(play)
+      },
+      h('div', { class: 'song-row-main' }, h('b', {}, s.name), s.album ? h('span', {}, s.album) : null),
+      h('span', { class: `badge ${s.source}` }, s.source === 'audio' ? 'AUTO' : 'CHART'),
+      h('span', { class: 'row-stars', html: stars ? starsHtml(stars) : '' })
+    )
+  }
+
+  function toggleBand(key: string, open = !isOpen(key)) {
+    if (searching) {
+      if (open) closedInSearch.delete(key)
+      else closedInSearch.add(key)
+    } else if (open) openBands.add(key)
+    else openBands.delete(key)
+    blocks.get(key)?.setOpen(open)
+    markSelected()
+  }
+
+  /** Tudo que está visível na lista, na ordem: cabeçalhos e músicas das bandas abertas. */
+  function visibleItems(): Cursor[] {
+    return bands.flatMap((b) => [{ band: b.key }, ...(isOpen(b.key) ? b.songs.map((song) => ({ band: b.key, song })) : [])])
+  }
+
+  /** Banda sob o cursor. Se a música escolhida está numa banda fechada, o cursor fica no cabeçalho dela. */
+  function bandAtCursor(): string | null {
+    if (cursorBand !== null) return cursorBand
+    if (!selected) return null
+    const key = artistKey(selected.artist)
+    return blocks.has(key) && !isOpen(key) ? key : null
+  }
+
+  function moveCursor(step: 1 | -1) {
+    const items = visibleItems()
+    const band = bandAtCursor()
+    const i = items.findIndex((it) => (band !== null ? it.band === band && !it.song : it.song && it.song.id === selected?.id))
+    const next = items[Math.max(0, Math.min(items.length - 1, i + step))]
+    if (!next) return
+    if (next.song) void select(next.song)
+    else {
+      cursorBand = next.band
+      markSelected()
+      blocks.get(next.band)?.header.scrollIntoView({ block: 'nearest' })
+    }
   }
 
   async function select(s: SongEntry) {
+    cursorBand = null
     if (selected?.id === s.id && chart !== undefined && diffs.length) {
       markSelected()
       return
@@ -138,10 +230,12 @@ export function songSelectScreen(): Screen {
   }
 
   function markSelected() {
-    for (const row of list.querySelectorAll('.song-row')) {
-      const on = (row as HTMLElement).dataset.id === selected?.id
+    const band = bandAtCursor()
+    for (const [key, b] of blocks) b.el.classList.toggle('cursor', key === band)
+    for (const row of list.querySelectorAll<HTMLElement>('.song-row')) {
+      const on = row.dataset.id === selected?.id
       row.classList.toggle('active', on)
-      if (on) (row as HTMLElement).scrollIntoView({ block: 'nearest' })
+      if (on && band === null) row.scrollIntoView({ block: 'nearest' })
     }
   }
 
@@ -171,7 +265,19 @@ export function songSelectScreen(): Screen {
   function renderDetail(loading = false) {
     detail.innerHTML = ''
     const s = selected
-    if (!s) return
+    if (!s) {
+      if (songs.length)
+        detail.append(
+          h(
+            'div',
+            { class: 'detail-empty' },
+            h('h2', {}, 'Escolha uma banda'),
+            h('p', { class: 'dim' }, 'Abra uma banda na lista para ver as músicas dela.'),
+            h('p', { class: 'dim small' }, '↑↓ andar · Enter abrir ou fechar')
+          )
+        )
+      return
+    }
     const art = s.albumArt
       ? h('img', { class: 'art', src: window.cranko.fileUrl(s.albumArt), alt: '' })
       : h('div', { class: 'art placeholder' }, h('span', {}, s.name.slice(0, 1).toUpperCase()))
@@ -253,7 +359,7 @@ export function songSelectScreen(): Screen {
               '🗑 Excluir'
             )
       ),
-      h('p', { class: 'dim keys-hint' }, '↑↓ escolher · ←→ dificuldade · Enter jogar')
+      h('p', { class: 'dim keys-hint' }, '↑↓ escolher · ←→ dificuldade · Enter jogar ou abrir a banda')
     )
   }
 
@@ -267,7 +373,10 @@ export function songSelectScreen(): Screen {
     if (!selected) return
     const s = selected
     stopPreview()
-    const idx = filtered.findIndex((x) => x.id === s.id)
+    // a próxima escolhida é a vizinha da mesma banda
+    const siblings = bands.find((b) => b.key === artistKey(s.artist))?.songs ?? []
+    const idx = siblings.findIndex((x) => x.id === s.id)
+    const next = siblings[idx + 1] ?? siblings[idx - 1] ?? null
     const res = await window.cranko.deleteSong(s.id)
     if (!res.ok) {
       toast('Não foi possível excluir: ' + (res.error ?? ''), 'error')
@@ -280,10 +389,8 @@ export function songSelectScreen(): Screen {
     songs = songs.filter((x) => x.id !== s.id)
     selected = null
     confirmingDelete = false
-    detail.innerHTML = ''
+    app.selectedSongId = next?.id ?? null
     applyFilter()
-    const next = filtered[Math.min(idx, filtered.length - 1)]
-    if (next) void select(next)
   }
 
   async function regenerate() {
@@ -302,17 +409,24 @@ export function songSelectScreen(): Screen {
   const onKey = (e: KeyboardEvent) => {
     if (app.inGame || document.querySelector('.loading')) return
     const typing = document.activeElement === search
+    const band = bandAtCursor()
     if (e.code === 'ArrowDown' || e.code === 'ArrowUp') {
       e.preventDefault()
-      const i = filtered.findIndex((s) => s.id === selected?.id)
-      const n = filtered[Math.max(0, Math.min(filtered.length - 1, i + (e.code === 'ArrowDown' ? 1 : -1)))]
-      if (n) void select(n)
+      moveCursor(e.code === 'ArrowDown' ? 1 : -1)
+    } else if (!typing && band !== null && (e.code === 'ArrowLeft' || e.code === 'ArrowRight')) {
+      e.preventDefault()
+      cursorBand = band
+      toggleBand(band, e.code === 'ArrowRight')
     } else if (!typing && (e.code === 'ArrowLeft' || e.code === 'ArrowRight') && diffs.length) {
       e.preventDefault()
       const i = diffs.indexOf(difficulty)
       difficulty = diffs[Math.max(0, Math.min(diffs.length - 1, i + (e.code === 'ArrowRight' ? 1 : -1)))]
       renderDetail()
-    } else if (e.code === 'Enter') {
+    } else if (e.code === 'Enter' && band !== null) {
+      e.preventDefault()
+      cursorBand = band
+      toggleBand(band)
+    } else if (e.code === 'Enter' && selected) {
       e.preventDefault()
       play()
     } else if (e.code === 'Escape') {
@@ -341,7 +455,10 @@ export function songSelectScreen(): Screen {
     afterImport(await window.cranko.importPaths(paths))
   }
 
-  search.addEventListener('input', applyFilter)
+  search.addEventListener('input', () => {
+    closedInSearch.clear()
+    applyFilter()
+  })
   window.addEventListener('keydown', onKey)
   el.addEventListener('dragover', onDragOver)
   el.addEventListener('dragleave', onDragLeave)

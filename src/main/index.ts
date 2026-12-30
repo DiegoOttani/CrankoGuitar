@@ -85,8 +85,8 @@ function registerIpc(): void {
     if (res.canceled) return { imported: 0, errors: [] }
     return importPaths(res.filePaths)
   })
-  ipcMain.handle('encore:search', (_e, q: string, page: number, filters?: EncoreFilters) =>
-    encoreSearch(q, page, filters)
+  ipcMain.handle('encore:search', (_e, q: string, page: number, filters?: EncoreFilters, perPage?: number) =>
+    encoreSearch(q, page, filters, perPage)
   )
   ipcMain.handle('art:embedded', async (_e, p: string) => {
     try {

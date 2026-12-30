@@ -1,6 +1,12 @@
 import { countEncoreFilters, EMPTY_ENCORE_FILTERS, type EncoreChart, type EncoreFilters, type SongEntry } from '../../../shared/types'
+import { countSongs, groupByAlbum, type AlbumGroup } from '../../../shared/grouping'
 import { app, type Screen } from './app'
 import { formatTime, h, toast } from './dom'
+import { groupBlock } from './group'
+
+/** Charts por página ao carregar a discografia de uma banda (o máximo do Encore). */
+const BAND_PAGE = 250
+const BAND_MAX_PAGES = 8
 
 export function encoreScreen(): Screen {
   let query = ''
@@ -159,18 +165,22 @@ export function encoreScreen(): Screen {
     } else page++
     loading = true
     status.textContent = 'Buscando…'
+    // só uma banda: traz tudo de uma vez, separado por álbum
+    if (filters.artist && filters.artistExact) {
+      more.classList.add('hidden')
+      try {
+        await loadBand()
+      } catch (e) {
+        status.textContent = 'Erro na busca: ' + (e as Error).message
+      } finally {
+        loading = false
+      }
+      return
+    }
     try {
       const res = await window.cranko.encoreSearch(query, page, filters)
       found = res.found
-      for (const c of res.data) {
-        const key = `${c.artist}|${c.name}|${c.charter}`.toLowerCase()
-        if (fHideDupes.checked && seen.has(key)) {
-          hiddenDupes++
-          continue
-        }
-        seen.add(key)
-        results.append(row(c))
-      }
+      for (const c of res.data) if (!isDupe(c)) results.append(row(c))
       loaded += res.data.length
       status.textContent =
         `${found.toLocaleString('pt-BR')} resultado(s)` +
@@ -182,6 +192,83 @@ export function encoreScreen(): Screen {
     } finally {
       loading = false
     }
+  }
+
+  /** Versão repetida que deve ficar escondida? (conta e lembra as já vistas) */
+  function isDupe(c: EncoreChart): boolean {
+    const key = songKey(c.artist, c.name, c.charter)
+    if (fHideDupes.checked && seen.has(key)) {
+      hiddenDupes++
+      return true
+    }
+    seen.add(key)
+    return false
+  }
+
+  const plural = (n: number, one: string, many: string) => `${n.toLocaleString('pt-BR')} ${n === 1 ? one : many}`
+
+  /** "14 músicas · 48 versões" (versões só quando há repetidas de outros charters). */
+  const songsLabel = (songs: number, versions: number) =>
+    plural(songs, 'música', 'músicas') + (versions > songs ? ` · ${plural(versions, 'versão', 'versões')}` : '')
+
+  /** Todas as músicas da banda filtrada, em blocos fechados por álbum. */
+  async function loadBand() {
+    const charts: EncoreChart[] = []
+    for (let p = 1; p <= BAND_MAX_PAGES; p++) {
+      const res = await window.cranko.encoreSearch(query, p, filters, BAND_PAGE)
+      charts.push(...res.data.filter((c) => !isDupe(c)))
+      if (!res.data.length || p * BAND_PAGE >= res.found) break
+    }
+    if (!charts.length) {
+      status.textContent = 'Nenhuma música encontrada — confira o nome da banda ou afrouxe os filtros'
+      return
+    }
+    status.textContent = hiddenDupes ? `${plural(hiddenDupes, 'versão repetida escondida', 'versões repetidas escondidas')}` : ''
+    const albums = groupByAlbum(charts)
+    const named = albums.filter((a) => a.main).length
+    results.append(
+      h(
+        'div',
+        { class: 'band-head' },
+        h(
+          'div',
+          { class: 'band-head-text' },
+          h('h3', {}, charts[0].artist),
+          h('span', { class: 'dim' }, [named ? plural(named, 'álbum', 'álbuns') : '', songsLabel(countSongs(charts), charts.length)].filter(Boolean).join(' · '))
+        ),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => clearFilters() }, '✕ Todas as bandas')
+      )
+    )
+    const hasMain = albums.some((a) => a.main)
+    let divided = false
+    for (const a of albums) {
+      if (hasMain && !a.main && !divided) {
+        divided = true
+        results.append(h('h4', { class: 'group-divider' }, 'Singles, demos e outros'))
+      }
+      results.append(albumBlock(a))
+    }
+    results.scrollTop = 0
+  }
+
+  function albumBlock(a: AlbumGroup): HTMLElement {
+    const owned = h('span', { class: 'group-owned' })
+    const renderOwned = () => {
+      const n = a.charts.filter(libraryIdFor).length
+      owned.textContent = n ? `✓ ${n} na biblioteca` : ''
+    }
+    renderOwned()
+    renderers.add(renderOwned)
+    let open = false
+    const block = groupBlock({
+      covers: a.artMd5 ? [artUrl(a.artMd5)] : [],
+      name: a.name,
+      sub: [a.year, songsLabel(a.songs, a.charts.length)].filter(Boolean).join(' · '),
+      side: owned,
+      rows: () => a.charts.map(row),
+      onToggle: () => block.setOpen((open = !open))
+    })
+    return block.el
   }
 
   function readFilters(): EncoreFilters {
@@ -233,7 +320,7 @@ export function encoreScreen(): Screen {
     fArtist.value = name
     fExact.checked = true
     input.value = ''
-    togglePanel(true)
+    togglePanel(false)
     void search(true)
   }
 
@@ -250,6 +337,8 @@ export function encoreScreen(): Screen {
   function libraryIdFor(c: EncoreChart): string | undefined {
     return downloaded.get(c.md5) ?? byMd5.get(c.md5) ?? byKey.get(songKey(c.artist, c.name, c.charter))
   }
+
+  const artUrl = (md5: string) => `https://files.enchor.us/${md5}.jpg`
 
   function openInLibrary(songId: string) {
     app.selectedSongId = songId
@@ -282,7 +371,7 @@ export function encoreScreen(): Screen {
         if (res.songId) downloaded.set(c.md5, res.songId)
         app.songs = null // força nova leitura da biblioteca
         toast(`"${c.name}" baixada!`)
-        render()
+        for (const r of renderers) r()
         if (!res.songId) btn.textContent = '✓ Baixada'
       } else {
         btn.disabled = false
@@ -293,7 +382,7 @@ export function encoreScreen(): Screen {
     }
     renderers.add(render)
     const art = c.albumArtMd5
-      ? h('img', { class: 'encore-art', src: `https://files.enchor.us/${c.albumArtMd5}.jpg`, loading: 'lazy', alt: '' })
+      ? h('img', { class: 'encore-art', src: artUrl(c.albumArtMd5), loading: 'lazy', alt: '' })
       : h('div', { class: 'encore-art placeholder' })
     const r = h(
       'div',

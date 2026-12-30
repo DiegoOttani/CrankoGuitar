@@ -259,7 +259,8 @@ export interface CrankoApi {
   pathForFile(file: File): string
   openLibraryFolder(): Promise<void>
   libraryDir(): Promise<string>
-  encoreSearch(query: string, page: number, filters?: EncoreFilters): Promise<EncoreSearchResult>
+  /** `perPage` só vale para buscas com filtros (máx. 250). */
+  encoreSearch(query: string, page: number, filters?: EncoreFilters, perPage?: number): Promise<EncoreSearchResult>
   /** `songId`: id da música na biblioteca depois de baixada. */
   encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string; songId?: string }>
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void

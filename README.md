@@ -15,9 +15,11 @@ npm run dist       # gera o instalador e o .exe portátil em release/
 
 Biblioteca: `Documentos/CrankoGuitar/Songs` (botão **Abrir pasta** na seleção de músicas).
 
+Na biblioteca as músicas ficam agrupadas por banda: clique na banda para abrir ou fechar.
+
 - **Suas músicas (MP3, OGG, OPUS, WAV, FLAC, M4A)**: importe pelo botão ou arraste para a tela. As notas são geradas automaticamente na primeira vez que você joga (alguns segundos) e ficam em cache ao lado do arquivo (`*.cranko.json`). Use **Regerar notas** para refazer.
 - **Charts do Clone Hero**: pastas com `song.ini` + `notes.chart`/`notes.mid` + áudio, ou arquivos `.sng`.
-- **Baixar músicas**: busca no Chorus Encore (charts feitos à mão pela comunidade) e baixa direto para a biblioteca.
+- **Baixar músicas**: busca no Chorus Encore (charts feitos à mão pela comunidade) e baixa direto para a biblioteca. Ao filtrar **Só da banda**, as músicas vêm separadas por álbum.
 
 ## Controles
 

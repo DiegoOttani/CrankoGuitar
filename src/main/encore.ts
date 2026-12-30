@@ -22,7 +22,7 @@ function num(v: unknown, min: number, max: number): number | null {
   return Number.isFinite(n) ? Math.min(max, Math.max(min, n)) : null
 }
 
-function advancedBody(query: string, page: number, f: EncoreFilters): Record<string, unknown> {
+function advancedBody(query: string, page: number, f: EncoreFilters, perPage?: number): Record<string, unknown> {
   return {
     instrument: 'guitar',
     difficulty: null,
@@ -59,18 +59,24 @@ function advancedBody(query: string, page: number, f: EncoreFilters): Record<str
     hasIssues: f.noIssues ? false : null,
     hasVideoBackground: null,
     modchart: null,
-    page: Math.max(1, page)
+    page: Math.max(1, page),
+    ...(perPage ? { per_page: num(perPage, 1, 250) } : {})
   }
 }
 
-export async function encoreSearch(query: string, page: number, filters?: EncoreFilters): Promise<EncoreSearchResult> {
+export async function encoreSearch(
+  query: string,
+  page: number,
+  filters?: EncoreFilters,
+  perPage?: number
+): Promise<EncoreSearchResult> {
   const advanced = filters && countEncoreFilters(filters) > 0
   const res = await fetch(advanced ? ADVANCED_URL : SEARCH_URL, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(
       advanced
-        ? advancedBody(query, page, filters)
+        ? advancedBody(query, page, filters, perPage)
         : {
             search: query,
             page: Math.max(1, page),

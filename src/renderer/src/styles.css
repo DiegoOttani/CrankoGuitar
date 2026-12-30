@@ -1352,3 +1352,201 @@ body.pad-nav :focus {
   outline: 2px solid var(--star);
   outline-offset: 2px;
 }
+
+/* ---------- blocos de banda / álbum ---------- */
+.group {
+  position: relative;
+  margin-bottom: 8px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--panel) 80%, transparent);
+  overflow: hidden;
+  transition: border-color 0.15s;
+}
+.group:hover {
+  border-color: color-mix(in srgb, var(--accent-2) 60%, var(--line));
+}
+.group.open {
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+}
+.group.cursor {
+  border-color: var(--star);
+  box-shadow: inset 0 0 0 1px var(--star);
+}
+.group-head {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  padding: 10px 18px 10px 10px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+/* a capa, borrada, pinta o cabeçalho; mais forte quando o bloco está aberto */
+.group-head::before {
+  content: '';
+  position: absolute;
+  inset: -30px;
+  z-index: -1;
+  background: var(--cover, linear-gradient(90deg, #3a1d5c, transparent)) center / cover;
+  filter: blur(24px) saturate(1.3);
+  opacity: 0.16;
+  -webkit-mask: linear-gradient(90deg, #000 10%, transparent 85%);
+  mask: linear-gradient(90deg, #000 10%, transparent 85%);
+  transition: opacity 0.2s;
+}
+.group-head:hover::before {
+  opacity: 0.3;
+}
+.group.open .group-head::before {
+  opacity: 0.5;
+}
+.group-head:focus-visible {
+  outline: 2px solid var(--star);
+  outline-offset: -2px;
+  border-radius: 13px;
+}
+.group-cover {
+  width: 68px;
+  height: 68px;
+  flex-shrink: 0;
+  display: grid;
+  overflow: hidden;
+  border-radius: 9px;
+  background: linear-gradient(135deg, #3a1d5c, #ff6a00);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.5);
+}
+.group-cover.mosaic {
+  grid-template: 1fr 1fr / 1fr 1fr;
+}
+.group-cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: cover;
+}
+.group-letter {
+  place-self: center;
+  font-family: var(--display);
+  font-size: 32px;
+}
+.group-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.group-text b {
+  font-family: var(--display);
+  font-size: 18px;
+  font-weight: normal;
+  line-height: 1.2;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.group-text small {
+  color: color-mix(in srgb, var(--text) 45%, var(--dim));
+  font-size: 13px;
+}
+.group-stars,
+.group-owned {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.group-stars {
+  color: var(--l2);
+}
+.group-owned {
+  color: var(--good);
+}
+.group-chevron {
+  width: 9px;
+  height: 9px;
+  margin: 0 4px;
+  flex-shrink: 0;
+  border: solid var(--dim);
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+  transition: transform 0.2s;
+}
+.group.open .group-chevron {
+  border-color: var(--accent);
+  transform: rotate(45deg);
+}
+.group-body {
+  display: grid;
+  grid-template-rows: 0fr;
+  visibility: hidden;
+  transition: grid-template-rows 0.2s ease-out, visibility 0.2s;
+}
+.group.open .group-body {
+  grid-template-rows: 1fr;
+  visibility: visible;
+}
+.group-rows {
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 8px;
+}
+.group.open .group-rows {
+  padding: 6px 8px;
+}
+.group .encore-row:last-child {
+  border-bottom: 0;
+}
+.group-divider {
+  margin: 22px 2px 10px;
+  color: var(--dim);
+  font-size: 14px;
+}
+.band-head {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 6px 2px 16px;
+}
+.band-head-text {
+  flex: 1;
+  min-width: 0;
+}
+.band-head h3 {
+  margin: 0 0 4px;
+  font-family: var(--display);
+  font-size: 32px;
+  font-weight: normal;
+  line-height: 1.1;
+}
+.detail-empty {
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+}
+.detail-empty h2 {
+  margin: 0;
+  font-family: var(--display);
+  font-size: 28px;
+}
+.detail-empty p {
+  margin: 8px 0 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .group-body,
+  .group-chevron {
+    transition: none;
+  }
+}
