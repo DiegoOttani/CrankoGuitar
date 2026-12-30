@@ -19,7 +19,11 @@ Na biblioteca as músicas ficam agrupadas por banda: clique na banda para abrir 
 
 - **Suas músicas (MP3, OGG, OPUS, WAV, FLAC, M4A)**: importe pelo botão ou arraste para a tela. As notas são geradas automaticamente na primeira vez que você joga (alguns segundos) e ficam em cache ao lado do arquivo (`*.cranko.json`). Use **Regerar notas** para refazer.
 - **Charts do Clone Hero**: pastas com `song.ini` + `notes.chart`/`notes.mid` + áudio, ou arquivos `.sng`.
-- **Baixar músicas**: busca no Chorus Encore (charts feitos à mão pela comunidade) e baixa direto para a biblioteca. Ao filtrar **Só da banda**, as músicas vêm separadas por álbum.
+- **Baixar músicas**: busca no Chorus Encore (charts feitos à mão pela comunidade) e baixa direto para a biblioteca. Ao filtrar **Só da banda**, as músicas vêm separadas por álbum. Se o nome da banda estiver escrito errado, o app procura o certo (usa a busca pública do Deezer).
+
+## Atualizações
+
+Quando sai um release novo no GitHub, aparece **Atualizar** no menu principal: o app baixa, instala e reabre sozinho. Também dá para procurar em **Configurações → Atualizações**. O `.exe` portátil só avisa e abre a página de download.
 
 ## Controles
 

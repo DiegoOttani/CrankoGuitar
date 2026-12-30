@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { app, BrowserWindow, dialog, ipcMain, net, protocol, shell } from 'electron'
 import type { AppConfig, EncoreChart, EncoreFilters, ScoreRecord } from '../shared/types'
+import { suggestArtist } from './artistSuggest'
 import { readEmbeddedArt } from './coverArt'
 import { encoreDownload, encoreSearch } from './encore'
 import {
@@ -16,6 +17,7 @@ import {
   writeAutoChart
 } from './library'
 import { getConfig, getRecords, setConfig, setRecord } from './store'
+import { registerUpdater } from './updater'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'cranko-file', privileges: { standard: true, secure: true, supportFetchAPI: true, stream: true } }
@@ -88,6 +90,7 @@ function registerIpc(): void {
   ipcMain.handle('encore:search', (_e, q: string, page: number, filters?: EncoreFilters, perPage?: number) =>
     encoreSearch(q, page, filters, perPage)
   )
+  ipcMain.handle('encore:suggest', (_e, typed: string, known?: string[]) => suggestArtist(typed, known))
   ipcMain.handle('art:embedded', async (_e, p: string) => {
     try {
       return readEmbeddedArt(await fs.readFile(assertInLibrary(p)))
@@ -125,6 +128,7 @@ app.whenReady().then(async () => {
   })
 
   registerIpc()
+  registerUpdater(() => (win && !win.isDestroyed() ? win.webContents : undefined))
   createWindow()
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow()

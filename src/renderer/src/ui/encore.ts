@@ -1,5 +1,5 @@
 import { countEncoreFilters, EMPTY_ENCORE_FILTERS, type EncoreChart, type EncoreFilters, type SongEntry } from '../../../shared/types'
-import { countSongs, groupByAlbum, type AlbumGroup } from '../../../shared/grouping'
+import { countSongs, groupByAlbum, nameKey, type AlbumGroup } from '../../../shared/grouping'
 import { app, type Screen } from './app'
 import { formatTime, h, toast } from './dom'
 import { groupBlock } from './group'
@@ -40,6 +40,8 @@ export function encoreScreen(): Screen {
   /** Versões repetidas (mesmo artista, música e charter) já mostradas. */
   const seen = new Set<string>()
   let hiddenDupes = 0
+  /** O que a pessoa digitou, quando o app trocou pelo nome certo da banda. */
+  let correctedFrom = ''
   let filters: EncoreFilters = { ...EMPTY_ENCORE_FILTERS }
 
   const input = h('input', { class: 'search', type: 'search', placeholder: 'Buscar no Chorus Encore (música, artista, charter)…' }) as HTMLInputElement
@@ -187,11 +189,26 @@ export function encoreScreen(): Screen {
         (hiddenDupes ? ` · ${hiddenDupes} versão(ões) repetida(s) escondida(s)` : '')
       if (found === 0 && countEncoreFilters(filters) > 0) status.textContent += ' — tente afrouxar os filtros'
       more.classList.toggle('hidden', loaded >= found || res.data.length === 0)
+      if (reset && query && !filters.artist) void suggestBand(query, res.data)
     } catch (e) {
       status.textContent = 'Erro na busca: ' + (e as Error).message
     } finally {
       loading = false
     }
+  }
+
+  /** Oferece (ou aplica, se a busca não achou nada) a banda com o nome certo. */
+  async function suggestBand(typed: string, data: EncoreChart[]) {
+    const simple = countEncoreFilters(filters) === 0
+    const name = await window.cranko.suggestArtist(typed, [...new Set(data.map((c) => c.artist))]).catch(() => null)
+    // a pessoa já buscou outra coisa ou saiu da tela
+    if (!name || !el.isConnected || loading || query !== typed || filters.artist) return
+    const same = nameKey(name) === nameKey(typed)
+    // o texto é o nome de uma música: não insiste numa banda parecida
+    if (!same && data.some((c) => nameKey(c.name) === nameKey(typed))) return
+    quickArtist.textContent = same ? `Só da banda “${name}”` : `Você quis dizer “${name}”? Ver só essa banda`
+    quickArtist.onclick = () => filterByArtist(name)
+    if (!data.length && simple && input.value.trim() === typed) filterByArtist(name, typed)
   }
 
   /** Versão repetida que deve ficar escondida? (conta e lembra as já vistas) */
@@ -212,18 +229,34 @@ export function encoreScreen(): Screen {
     plural(songs, 'música', 'músicas') + (versions > songs ? ` · ${plural(versions, 'versão', 'versões')}` : '')
 
   /** Todas as músicas da banda filtrada, em blocos fechados por álbum. */
-  async function loadBand() {
+  async function loadBand(typed = correctedFrom) {
+    correctedFrom = ''
     const charts: EncoreChart[] = []
     for (let p = 1; p <= BAND_MAX_PAGES; p++) {
       const res = await window.cranko.encoreSearch(query, p, filters, BAND_PAGE)
       charts.push(...res.data.filter((c) => !isDupe(c)))
       if (!res.data.length || p * BAND_PAGE >= res.found) break
     }
+    if (!charts.length && !typed) {
+      // nome escrito errado: troca pelo certo e tenta de novo
+      const wrong = filters.artist
+      const name = await window.cranko.suggestArtist(wrong).catch(() => null)
+      if (name && name.toLowerCase() !== wrong.toLowerCase()) {
+        fArtist.value = name
+        filters.artist = name
+        return loadBand(wrong)
+      }
+    }
     if (!charts.length) {
       status.textContent = 'Nenhuma música encontrada — confira o nome da banda ou afrouxe os filtros'
       return
     }
-    status.textContent = hiddenDupes ? `${plural(hiddenDupes, 'versão repetida escondida', 'versões repetidas escondidas')}` : ''
+    status.textContent = [
+      typed ? `Você escreveu “${typed}”; mostrando ${charts[0].artist}` : '',
+      hiddenDupes ? plural(hiddenDupes, 'versão repetida escondida', 'versões repetidas escondidas') : ''
+    ]
+      .filter(Boolean)
+      .join(' · ')
     const albums = groupByAlbum(charts)
     const named = albums.filter((a) => a.main).length
     results.append(
@@ -299,7 +332,11 @@ export function encoreScreen(): Screen {
     // atalho: buscou um nome sem filtrar artista → oferece "só da banda X"
     const showQuick = query !== '' && !filters.artist
     quickArtist.classList.toggle('hidden', !showQuick)
-    if (showQuick) quickArtist.textContent = `Só da banda “${query}”`
+    if (showQuick) {
+      const name = query
+      quickArtist.textContent = `Só da banda “${name}”`
+      quickArtist.onclick = () => filterByArtist(name)
+    }
   }
 
   function togglePanel(open = panel.classList.contains('hidden')) {
@@ -316,7 +353,8 @@ export function encoreScreen(): Screen {
   }
 
   /** Filtra só por esse artista (nome exato). O texto da busca é limpo, já que ele era o nome da banda. */
-  function filterByArtist(name: string) {
+  function filterByArtist(name: string, typed = '') {
+    correctedFrom = typed
     fArtist.value = name
     fExact.checked = true
     input.value = ''
@@ -324,7 +362,6 @@ export function encoreScreen(): Screen {
     void search(true)
   }
 
-  quickArtist.onclick = () => filterByArtist(query)
   // seletores e caixas aplicam na hora; campos de texto aplicam com Enter
   for (const c of [fMinDiff, fMaxDiff, fExact, fSolos, fNoIssues, fHideDupes]) c.addEventListener('change', () => void search(true))
 

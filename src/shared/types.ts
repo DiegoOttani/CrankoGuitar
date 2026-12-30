@@ -243,6 +243,18 @@ export interface ImportResult {
   errors: string[]
 }
 
+export interface UpdateState {
+  status: 'idle' | 'checking' | 'none' | 'available' | 'downloading' | 'ready' | 'error'
+  /** Versão instalada. */
+  current: string
+  /** Versão nova encontrada. */
+  version?: string
+  percent?: number
+  error?: string
+  /** Rodando pelo .exe portátil (não se atualiza sozinho). */
+  portable: boolean
+}
+
 /** API exposta pelo preload em `window.cranko`. */
 export interface CrankoApi {
   scanLibrary(): Promise<SongEntry[]>
@@ -261,6 +273,8 @@ export interface CrankoApi {
   libraryDir(): Promise<string>
   /** `perPage` só vale para buscas com filtros (máx. 250). */
   encoreSearch(query: string, page: number, filters?: EncoreFilters, perPage?: number): Promise<EncoreSearchResult>
+  /** Nome certo da banda (como está no Encore) para um nome digitado errado. `known`: artistas já vistos na busca. */
+  suggestArtist(typed: string, known?: string[]): Promise<string | null>
   /** `songId`: id da música na biblioteca depois de baixada. */
   encoreDownload(chart: EncoreChart): Promise<{ ok: boolean; error?: string; songId?: string }>
   onDownloadProgress(cb: (p: DownloadProgress) => void): () => void
@@ -271,4 +285,11 @@ export interface CrankoApi {
   /** Zoom da página inteira (1 = 100%). */
   setZoom(factor: number): void
   quit(): void
+  getUpdateState(): Promise<UpdateState>
+  checkUpdate(): Promise<void>
+  /** Baixa a versão nova (no portátil, abre a página de download). */
+  downloadUpdate(): Promise<void>
+  /** Fecha, instala a versão baixada e abre de novo. */
+  installUpdate(): Promise<void>
+  onUpdateState(cb: (s: UpdateState) => void): () => void
 }

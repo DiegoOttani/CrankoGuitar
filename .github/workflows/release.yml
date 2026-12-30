@@ -34,7 +34,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           name: CrankoGuitar ${{ github.ref_name }}
-          files: release/*.exe
+          # latest.yml e .blockmap são lidos pelo atualizador do app
+          files: |
+            release/*.exe
+            release/*.blockmap
+            release/latest.yml
           generate_release_notes: true
           body: |
             **Recomendado:** baixe `CrankoGuitar-*-instalador.exe`, execute uma vez e pronto — o jogo fica no Menu Iniciar e na Área de Trabalho, e abre direto a partir de lá.

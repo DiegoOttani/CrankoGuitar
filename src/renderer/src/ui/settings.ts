@@ -5,6 +5,7 @@ import { BACKDROP_MODES, GEM_STYLES, LANE_PALETTES, SUSTAIN_STYLES, THEMES, VISU
 import { app, type Screen } from './app'
 import { h, toast } from './dom'
 import { HighwayPreview } from './preview'
+import { updateSection } from './updater'
 
 const WRONG_PRESS: Record<WrongPressMode, string> = {
   ignore: 'Ignorar',
@@ -16,6 +17,7 @@ export function settingsScreen(): Screen {
   const cfg: AppConfig = structuredClone(app.config)
   let capturing: { el: HTMLButtonElement; set: (code: string) => void; label: string } | null = null
   const preview = new HighwayPreview(structuredClone(cfg))
+  const updates = updateSection()
 
   const save = () => {
     // o zoom pode ter mudado pelo atalho Ctrl +/−; não sobrescreve
@@ -415,7 +417,8 @@ export function settingsScreen(): Screen {
             'Restaurar padrão'
           )
         )
-      )
+      ),
+      updates.el
     )
   )
 
@@ -453,6 +456,7 @@ export function settingsScreen(): Screen {
     el,
     dispose: () => {
       window.removeEventListener('keydown', onKey, true)
+      updates.dispose()
       cancelPadCapture()
       offPadChange()
       preview.dispose()

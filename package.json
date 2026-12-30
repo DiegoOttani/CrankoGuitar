@@ -25,6 +25,11 @@
         "portable"
       ]
     },
+    "publish": {
+      "provider": "github",
+      "owner": "DiegoOttani",
+      "repo": "CrankoGuitar"
+    },
     "directories": {
       "output": "release"
     },
@@ -44,6 +49,7 @@
     }
   },
   "dependencies": {
+    "electron-updater": "^6.8.11",
     "parse-sng": "^4.0.3"
   },
   "devDependencies": {

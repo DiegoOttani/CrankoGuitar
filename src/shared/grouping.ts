@@ -4,13 +4,13 @@ import type { EncoreChart, SongEntry } from './types'
 const collator = new Intl.Collator('pt-BR', { sensitivity: 'base', numeric: true })
 
 /** Só letras e números, sem acento nem maiúsculas: "AC/DC" = "ACDC", "ReLoad" = "Reload". */
-function plain(s: string): string {
+export function nameKey(s: string): string {
   const base = s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').normalize('NFC').toLowerCase()
   return base.replace(/&/g, 'and').replace(/[^\p{L}\p{N}]/gu, '') || base.trim()
 }
 
 export function artistKey(artist: string): string {
-  return plain(artist.trim().replace(/^the\s+(?=\S)/i, ''))
+  return nameKey(artist.trim().replace(/^the\s+(?=\S)/i, ''))
 }
 
 const EDITION = /\s*[([][^)\]]*\b(remaster(ed)?|deluxe|edition|version|japan(ese)?|expanded|anniversary|bonus|box set|explicit)\b[^)\]]*[)\]]/gi
@@ -19,7 +19,7 @@ const EDITION = /\s*[([][^)\]]*\b(remaster(ed)?|deluxe|edition|version|japan(ese
 export function albumKey(album: string): string {
   const s = album.trim()
   if (/^(unknown( album)?|none|n\/a|-)?$/i.test(s)) return ''
-  return plain(s.replace(EDITION, '') || s)
+  return nameKey(s.replace(EDITION, '') || s)
 }
 
 /** Valor mais frequente (no empate, o primeiro que apareceu). */
@@ -79,7 +79,7 @@ export interface AlbumGroup {
   main: boolean
 }
 
-export const countSongs = (charts: EncoreChart[]): number => new Set(charts.map((c) => plain(c.name))).size
+export const countSongs = (charts: EncoreChart[]): number => new Set(charts.map((c) => nameKey(c.name))).size
 
 /** Álbuns em ordem de lançamento: primeiro os principais, depois singles/demos e, no fim, as sem álbum. */
 export function groupByAlbum(charts: EncoreChart[]): AlbumGroup[] {

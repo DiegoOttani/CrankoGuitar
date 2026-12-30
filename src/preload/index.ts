@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer, webFrame, webUtils } from 'electron'
-import type { CrankoApi, DownloadProgress } from '../shared/types'
+import type { CrankoApi, DownloadProgress, UpdateState } from '../shared/types'
 
 const api: CrankoApi = {
   scanLibrary: () => ipcRenderer.invoke('library:scan'),
@@ -16,6 +16,7 @@ const api: CrankoApi = {
   openLibraryFolder: () => ipcRenderer.invoke('library:open'),
   libraryDir: () => ipcRenderer.invoke('library:dir'),
   encoreSearch: (q, page, filters, perPage) => ipcRenderer.invoke('encore:search', q, page, filters, perPage),
+  suggestArtist: (typed, known) => ipcRenderer.invoke('encore:suggest', typed, known),
   encoreDownload: (chart) => ipcRenderer.invoke('encore:download', chart),
   onDownloadProgress: (cb) => {
     const fn = (_e: unknown, p: DownloadProgress): void => cb(p)
@@ -28,7 +29,18 @@ const api: CrankoApi = {
   embeddedArt: (p) => ipcRenderer.invoke('art:embedded', p),
   toggleFullscreen: () => ipcRenderer.invoke('window:fullscreen'),
   setZoom: (f) => webFrame.setZoomFactor(Math.max(0.5, Math.min(2, f))),
-  quit: () => ipcRenderer.send('app:quit')
+  quit: () => ipcRenderer.send('app:quit'),
+  getUpdateState: () => ipcRenderer.invoke('update:get'),
+  checkUpdate: () => ipcRenderer.invoke('update:check'),
+  downloadUpdate: () => ipcRenderer.invoke('update:download'),
+  installUpdate: () => ipcRenderer.invoke('update:install'),
+  onUpdateState: (cb) => {
+    const fn = (_e: unknown, s: UpdateState): void => cb(s)
+    ipcRenderer.on('update:state', fn)
+    return () => {
+      ipcRenderer.removeListener('update:state', fn)
+    }
+  }
 }
 
 contextBridge.exposeInMainWorld('cranko', api)

@@ -1550,3 +1550,10 @@ body.pad-nav :focus {
     transition: none;
   }
 }
+
+/* ---------- atualização ---------- */
+.menu-item.update {
+  border-color: var(--good);
+  border-left-color: var(--good);
+  background: linear-gradient(90deg, color-mix(in srgb, var(--good) 35%, transparent) var(--p, 0%), rgba(20, 16, 32, 0.7) var(--p, 0%));
+}
